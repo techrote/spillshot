@@ -68,9 +68,9 @@ export function segmentBox(a,b,box){
   }
   return lo<=1&&hi>=0?{fraction:lo,point:lerp(a,b,lo),face}:null;
 }
-export function segmentImpact(a,b){
+export function segmentImpact(a,b,obstacles=OBSTACLES){
   let best=null;
-  for(const obstacle of OBSTACLES){
+  for(const obstacle of obstacles){
     const hit=segmentBox(a,b,obstacle);
     if(hit&&(!best||hit.fraction<best.fraction))best={...hit,id:obstacle.id,label:obstacle.label};
   }
@@ -80,11 +80,11 @@ export function segmentImpact(a,b){
   }
   return best;
 }
-export function trace(velocity,{step=STEP,maxTime=MAX_TIME}={}){
+export function trace(velocity,{step=STEP,maxTime=MAX_TIME,obstacles=OBSTACLES}={}){
   const points=[{...LAUNCHER,t:0}];
   for(let i=1;i<=Math.ceil(maxTime/step);i++){
     const t=Math.min(maxTime,i*step),prev=points[points.length-1],next=positionAt(velocity,t);
-    const hit=segmentImpact(prev,next);
+    const hit=segmentImpact(prev,next,obstacles);
     if(hit){
       const time=prev.t+(t-prev.t)*hit.fraction;
       const point={...hit.point,t:time};

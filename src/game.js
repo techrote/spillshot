@@ -1,7 +1,9 @@
 import {BOARD,LAUNCHER,TARGETS,OBSTACLES,CAMERA,project,groundFromScreen,aimAt,trace,sampleTrace,lerp} from './shot.js';
+import {createDestruction,getColliders,STATIC_OBSTACLES,partBox,applyImpact,stepDestruction,summarize,findDemonstration,structureMoving} from './destruction.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
+let world=createDestruction();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DRAG_THRESHOLD=8; // CSS pixels, independent of device pixel ratio.
 const defaultTarget={x:-3,z:1.5};
@@ -34,7 +36,12 @@ function label(p,text,color='#d5e6e1'){
  const s=screen(p);ctx.font='bold 13px ui-monospace,monospace';ctx.textAlign='center';
  ctx.fillStyle='#111f25c9';const w=ctx.measureText(text).width;ctx.fillRect(s.x-w/2-7,s.y-20,w+14,19);ctx.fillStyle=color;ctx.fillText(text,s.x,s.y-6);
 }
-const structure=OBSTACLES.flatMap(b=>cuboid(b,b.id==='front'?['#edab60','#955c36','#ae703d','#ffc67c']:b.id==='rear'?['#9dc9ce','#4d7b88','#658e99','#d0eeee']:b.id==='front-wall'?['#6c8791','#435c65','#58737b','#92a7ac']:['#697778','#3e535a','#52696c','#9eaa9f'])).sort((a,b)=>b.depth-a.depth);
+const colors={brittle:['#edab60','#955c36','#ae703d','#ffc67c'],
+ steel:['#8cb3c0','#3c606b','#597e88','#b3d5de'],
+ infill:['#d7bb82','#896b45','#bb985d','#f6dca9'],
+ joint:['#f1d48f','#a57a32','#c29c52','#fff0b7'],
+ static:['#697778','#3e535a','#52696c','#9eaa9f']};
+const stationary=STATIC_OBSTACLES.flatMap(b=>cuboid(b,b.id==='front-wall'?['#6c8791','#435c65','#58737b','#92a7ac']:colors.static));
 function decorate(){
  const w=BOARD.width/2,d=BOARD.depth/2;
  polygon([{x:-w,y:0,z:-d},{x:w,y:0,z:-d},{x:w,y:0,z:d},{x:-w,y:0,z:d}],'#304247','#80918b',2);
@@ -42,19 +49,34 @@ function decorate(){
  for(let z=-6;z<=6;z+=2)line([{x:-7,y:.015,z},{x:7,y:.015,z}],'#506066',.8);
  polygon([{x:-5.7,y:.02,z:4.7},{x:5.6,y:.02,z:4.7},{x:5.6,y:.02,z:5.6},{x:-5.7,y:.02,z:5.6}],'#484b46');
  for(let x=-5;x<5;x+=1.6)line([{x,y:.025,z:4.7},{x:x+.7,y:.025,z:5.6}],'#9a7c4b',2);
- for(const b of OBSTACLES){
+ for(const b of getColliders(world)){
   polygon([{x:b.min.x-.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.max.z+.17},{x:b.min.x-.17,y:.018,z:b.max.z+.17}],'#14272c88');
  }
- for(const face of structure)polygon(face.v,face.color,'#20363d',1);
- for(const b of TARGETS){
-  const c={x:(b.min.x+b.max.x)/2,y:b.max.y+.4,z:(b.min.z+b.max.z)/2};
-  label(c,b.id==='front'?'A · FRONT PIER':'B · REAR PIER',b.id==='front'?'#ffca88':'#a8e3e9');
-  const top={...c,y:b.max.y+.05};ring(top,6,'#f6daaa');
+ const faces=[...stationary];
+ for(const p of world.parts.values())if(!p.broken)faces.push(...cuboid(partBox(p),colors[p.material]));
+ faces.sort((a,b)=>b.depth-a.depth);
+ for(const face of faces)polygon(face.v,face.color,'#20363d',1);
+ for(const id of ['front','rear','steel']){
+  const p=world.parts.get(id);
+  if(p.broken)continue;
+  const b=partBox(p),c={x:(b.min.x+b.max.x)/2,y:b.max.y+.4,z:(b.min.z+b.max.z)/2};
+  label(c,id==='front'?'A · BRITTLE PIER':id==='rear'?'B · REAR PIER':'STEEL FRAME',
+    id==='front'?'#ffca88':'#a8e3e9');
+ }
+ const left=world.parts.get('roof-left');
+ if(!left.broken&&!left.settled)label({x:-3.55,y:left.box.max.y+left.offset+1.06,z:1.3},'WEST SPAN','#ffd394');
+ for(const d of world.debris){
+  const s=screen(d);ctx.globalAlpha=clamp(1-d.age/6,0,1);ctx.fillStyle=colors[d.material]?.[0]??'#b5aaaa';
+  ctx.fillRect(s.x-3,s.y-3,Math.max(2,d.size*42*viewZoom()),Math.max(2,d.size*42*viewZoom()));ctx.globalAlpha=1;
+ }
+ for(const e of world.effects){
+  const s=screen(e.point);ctx.strokeStyle='rgba(251,190,120,'+clamp(1-e.age/1.2,0,1)+')';
+  ctx.beginPath();ctx.arc(s.x,s.y,5+e.age*15,0,Math.PI*2);ctx.stroke();
  }
 }
 function setupPreview(){
  const trajectory=aimAt(aim,power,loft);
- preview=trace(trajectory.velocity);
+ preview=trace(trajectory.velocity,{obstacles:getColliders(world)});
  const v=trajectory.velocity, h=Math.hypot(v.x,v.z);
  canvas.dataset.heading=JSON.stringify([v.x/h,v.z/h]);
  $('#power').style.width=Math.round(power*100)+'%';
@@ -85,7 +107,7 @@ function paint(){
   line(short,'#ffc981bb',2,[6,5]);
   const end=shown.impact?.point;
   if(end){
-   const color=shown.impact.id==='front'||shown.impact.id==='rear'?'#95edb5':'#fb927e';
+   const color=world.parts.has(shown.impact.id)?'#95edb5':'#fb927e';
    ring({x:end.x,y:.045,z:end.z},12,color,2.5);
    const s=screen(end);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x,s.y,8,0,Math.PI*2);ctx.stroke();
    const ground=screen({x:end.x,y:0,z:end.z});
@@ -101,7 +123,7 @@ function paint(){
  if(impact){
    const s=screen(impact.point),alpha=clamp(1-(now-impact.at)/1.5,0,1);
    if(alpha>0){
-    ctx.strokeStyle=impact.id==='front'||impact.id==='rear'?`rgba(155,255,191,${alpha})`:`rgba(255,168,114,${alpha})`;
+    ctx.strokeStyle=world.parts.has(impact.id)?`rgba(155,255,191,${alpha})`:`rgba(255,168,114,${alpha})`;
     ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.x,s.y,11+27*(1-alpha),0,Math.PI*2);ctx.stroke();
    }
  }
@@ -111,12 +133,13 @@ function paint(){
  }
 }
 function reset(){
- pointer=null;flight=null;impact=null;aim={...defaultTarget};power=.58;setupPreview();
+ pointer=null;flight=null;impact=null;world=createDestruction();aim={...defaultTarget};power=.58;setupPreview();
+ canvas.dataset.structure=JSON.stringify(summarize(world));
  $('#status').textContent='Ready. Pull from the launcher, aim and release.';
 }
 function start(e){
  if(e.button!==0&&e.pointerType==='mouse')return;
- if(flight||pointer)return;
+ if(flight||pointer||structureMoving(world))return;
  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/r.width),y=(e.clientY-r.top)*(canvas.height/r.height);
  const s=screen(LAUNCHER);
  if(Math.hypot(x-s.x,y-s.y)>Math.max(65,Math.min(canvas.width,canvas.height)*.14))return;
@@ -147,11 +170,28 @@ function release(e){
  if(!pointer||e.pointerId!==pointer.id)return;
  drag(e);const armed=pointer.armed;pointer=null;
  if(!armed){setupPreview();return;}
+ launch();e.preventDefault();
+}
+function launch(){
+ if(flight||structureMoving(world))return;
  flight={path:preview,elapsed:0,startedAt:performance.now()/1000};
  $('#target').textContent='In flight';
  $('#status').textContent='Shot launched; predicted first solid is '+(preview.impact?.label??'none');
- e.preventDefault();
 }
+function demo(id){
+ if(flight||structureMoving(world))return;
+ const solution=findDemonstration(world,id);
+ if(!solution){$('#status').textContent='No clear trajectory to '+id+'; reset to retry.';return;}
+ aim=solution.aim;power=solution.power;loft=solution.loft;
+ $('#loft').value=String(Math.round(loft*180/Math.PI));
+ $('#loft-value').textContent=$('#loft').value+'°';
+ setupPreview();
+ if(preview.impact?.id!==id)throw new Error('Demonstration and preview diverged');
+ launch();
+}
+$('#demo-pier').addEventListener('click',()=>demo('front'));
+$('#demo-panel').addEventListener('click',()=>demo('panel-1-1'));
+$('#demo-joint').addEventListener('click',()=>demo('west-joint'));
 canvas.addEventListener('pointerdown',start);
 canvas.addEventListener('pointermove',drag);
 canvas.addEventListener('pointerup',release);
@@ -163,15 +203,33 @@ $('#reset').addEventListener('click',reset);
 $('#loft').addEventListener('input',e=>{loft=Number(e.target.value)*Math.PI/180;$('#loft-value').textContent=e.target.value+'°';if(!flight)setupPreview();});
 function frame(ms){
  const dt=Math.min(.05,Math.max(0,(ms-last)/1000));last=ms;now=ms/1000;
+ const wasMoving=structureMoving(world);
+ stepDestruction(world,dt);
+ if(wasMoving&&!structureMoving(world)){setupPreview();if(impact)$('#target').textContent=impact.label;$('#status').textContent=(impact?'Impact: '+impact.label+' · ':'')+'Structure settled. Ready for another shot.';}
  if(flight){
    flight.elapsed=Math.min(flight.path.flightTime,Math.max(0,now-flight.startedAt));
    if(flight.elapsed>=flight.path.flightTime){
      const hit=flight.path.impact;
-     if(hit){impact={...hit,at:now};$('#target').textContent=hit.label;$('#status').textContent='Impact: '+hit.label+'. Reset (R) for another shot.';}
+     if(hit){
+      const outcome=applyImpact(world,hit);
+      impact={...hit,at:now};$('#target').textContent=hit.label;
+      const released=world.events.filter(e=>e.type==='release').map(e=>e.id);
+      $('#status').textContent='Impact: '+hit.label+' · '+outcome.kind+
+       (released.length?' · released '+released.join(', '):'')+'. Reset (R) or fire another shot.';
+      preview=trace(aimAt(aim,power,loft).velocity,{obstacles:getColliders(world)});
+     }
      else{$('#target').textContent='Miss';$('#status').textContent='No impact. Reset to retry.';}
      flight=null;
    }
  }
+ const moving=structureMoving(world);
+ for(const id of ['demo-pier','demo-panel','demo-joint'])$( '#'+id).disabled=!!flight||moving;
+ if(moving&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · Structure settling — firing temporarily held.';
+ const summary=summarize(world);
+ $('#structure-status').textContent='West span: '+(summary.parts['roof-left'].falling?'FALLING':summary.parts['roof-left'].settled?'LANDED':'SUPPORTED')+
+  ' · East span: '+(summary.parts['roof-right'].falling?'FALLING':summary.parts['roof-right'].settled?'LANDED':'SUPPORTED')+
+  ' · debris '+summary.debris;
+ canvas.dataset.structure=JSON.stringify(summary);
  paint();canvas.dataset.ready='true';requestAnimationFrame(frame);
 }
 reset();requestAnimationFrame(frame);
