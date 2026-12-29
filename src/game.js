@@ -1,0 +1,170 @@
+import {BOARD,LAUNCHER,TARGETS,OBSTACLES,CAMERA,project,groundFromScreen,aimAt,trace,sampleTrace,lerp} from './shot.js';
+const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
+const $=s=>document.querySelector(s);
+let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const defaultTarget={x:-3,z:1.5};
+let aim={...defaultTarget};
+const center={x:0,y:1.1,z:0};
+const light='#f1b16a';
+function screen(p){const q=project(p,center);return{x:canvas.width/2+q.x,y:canvas.height*.55+q.y,depth:q.depth};}
+function unproject(x,y){return groundFromScreen(x-canvas.width/2,y-canvas.height*.55);}
+function polygon(points,fill,stroke,width=1){
+ ctx.beginPath();points.forEach((p,i)=>{const v=screen(p);i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y);});ctx.closePath();
+ if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
+}
+function cuboid(b,colors){
+ const {min:a,max:z}=b;
+ const q=(x,y,d)=>({x,y,z:d});
+ const faces=[
+ {v:[q(a.x,a.y,a.z),q(z.x,a.y,a.z),q(z.x,z.y,a.z),q(a.x,z.y,a.z)],color:colors[1]},
+ {v:[q(z.x,a.y,a.z),q(z.x,a.y,z.z),q(z.x,z.y,z.z),q(z.x,z.y,a.z)],color:colors[2]},
+ {v:[q(a.x,a.y,z.z),q(z.x,a.y,z.z),q(z.x,z.y,z.z),q(a.x,z.y,z.z)],color:colors[0]},
+ {v:[q(a.x,z.y,a.z),q(z.x,z.y,a.z),q(z.x,z.y,z.z),q(a.x,z.y,z.z)],color:colors[3]}
+ ];
+ return faces.map(f=>({...f,depth:f.v.reduce((s,p)=>s+project(p,center).depth,0)/4}));
+}
+function line(points,color,width=1,dash=[]){
+ ctx.beginPath();points.forEach((p,i)=>{const s=screen(p);i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y);});ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
+}
+function ring(p,r,color,width=2){const s=screen(p);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.ellipse(s.x,s.y,r,r*.48,0,0,Math.PI*2);ctx.stroke();}
+function label(p,text,color='#d5e6e1'){
+ const s=screen(p);ctx.font='bold 13px ui-monospace,monospace';ctx.textAlign='center';
+ ctx.fillStyle='#111f25c9';const w=ctx.measureText(text).width;ctx.fillRect(s.x-w/2-7,s.y-20,w+14,19);ctx.fillStyle=color;ctx.fillText(text,s.x,s.y-6);
+}
+const structure=OBSTACLES.flatMap(b=>cuboid(b,b.id==='front'?['#edab60','#955c36','#ae703d','#ffc67c']:b.id==='rear'?['#9dc9ce','#4d7b88','#658e99','#d0eeee']:b.id==='front-wall'?['#6c8791','#435c65','#58737b','#92a7ac']:['#697778','#3e535a','#52696c','#9eaa9f'])).sort((a,b)=>b.depth-a.depth);
+function decorate(){
+ const w=BOARD.width/2,d=BOARD.depth/2;
+ polygon([{x:-w,y:0,z:-d},{x:w,y:0,z:-d},{x:w,y:0,z:d},{x:-w,y:0,z:d}],'#304247','#80918b',2);
+ for(let x=-6;x<=6;x+=2)line([{x,y:.015,z:-6},{x,y:.015,z:6}],'#506066',.8);
+ for(let z=-6;z<=6;z+=2)line([{x:-7,y:.015,z},{x:7,y:.015,z}],'#506066',.8);
+ polygon([{x:-5.7,y:.02,z:4.7},{x:5.6,y:.02,z:4.7},{x:5.6,y:.02,z:5.6},{x:-5.7,y:.02,z:5.6}],'#484b46');
+ for(let x=-5;x<5;x+=1.6)line([{x,y:.025,z:4.7},{x:x+.7,y:.025,z:5.6}],'#9a7c4b',2);
+ for(const b of OBSTACLES){
+  polygon([{x:b.min.x-.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.max.z+.17},{x:b.min.x-.17,y:.018,z:b.max.z+.17}],'#14272c88');
+ }
+ for(const face of structure)polygon(face.v,face.color,'#20363d',1);
+ for(const b of TARGETS){
+  const c={x:(b.min.x+b.max.x)/2,y:b.max.y+.4,z:(b.min.z+b.max.z)/2};
+  label(c,b.id==='front'?'A · FRONT PIER':'B · REAR PIER',b.id==='front'?'#ffca88':'#a8e3e9');
+  const top={...c,y:b.max.y+.05};ring(top,6,'#f6daaa');
+ }
+}
+function setupPreview(){
+ const trajectory=aimAt(aim,power,loft);
+ preview=trace(trajectory.velocity);
+ $('#power').style.width=Math.round(power*100)+'%';
+ $('#power-text').textContent=Math.round(power*100)+'% · pull-back charge';
+ if(!flight){
+   const hit=preview.impact;
+   $('#target').textContent=hit?.label??'No impact';
+   $('#status').textContent=pointer?'Release to fire · '+(hit?.id??'miss'):'Drag from the launcher to aim; release to fire.';
+ }
+}
+function paint(){
+ const rect=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,2);
+ const w=Math.max(1,Math.round(rect.width*ratio)),h=Math.max(1,Math.round(rect.height*ratio));
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+ ctx.clearRect(0,0,w,h);
+ const gradient=ctx.createLinearGradient(0,0,0,h);gradient.addColorStop(0,'#1c3039');gradient.addColorStop(1,'#15232b');
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+ // Draw surface and solids once, using depth from the exact orthographic projection.
+ decorate();
+ const launcher=screen(LAUNCHER);ring({x:LAUNCHER.x,y:.05,z:LAUNCHER.z},15,'#f7bd66',3);
+ polygon([{x:-.42,y:.2,z:6.65},{x:.42,y:.2,z:6.65},{x:.42,y:1.25,z:7.4},{x:-.42,y:1.25,z:7.4}],'#d18d49','#f8cb85',2);
+ ctx.fillStyle='#f3c16e';ctx.beginPath();ctx.arc(launcher.x,launcher.y,8,0,Math.PI*2);ctx.fill();
+ label({x:0,y:1.85,z:7},'LAUNCHER','#ffcf89');
+ const shown=flight?.path??preview;
+ if(shown){
+  const short=shown.points.filter((p,i)=>i%8===0&&p.t<=Math.min(1.5,shown.flightTime));
+  short.push(shown.points[Math.min(shown.points.length-1,Math.ceil(Math.min(1.5,shown.flightTime)/(1/180)))]);
+  line(short,'#ffc981bb',2,[6,5]);
+  const end=shown.impact?.point;
+  if(end){
+   const color=shown.impact.id==='front'||shown.impact.id==='rear'?'#95edb5':'#fb927e';
+   ring({x:end.x,y:.045,z:end.z},12,color,2.5);
+   const s=screen(end);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x,s.y,8,0,Math.PI*2);ctx.stroke();
+   const ground=screen({x:end.x,y:0,z:end.z});
+   line([end,{x:end.x,y:0,z:end.z}],color,1,[3,4]);
+   ctx.fillStyle='#02070b66';ctx.beginPath();ctx.ellipse(ground.x,ground.y,9,4,0,0,Math.PI*2);ctx.fill();
+  }
+  if(flight){
+   const point=sampleTrace(flight.path,flight.elapsed);
+   const s=screen(point);
+   ctx.fillStyle='#fff3cf';ctx.shadowColor='#ffc06f';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(s.x,s.y,7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  }
+ }
+ if(impact){
+   const s=screen(impact.point),alpha=clamp(1-(now-impact.at)/1.5,0,1);
+   if(alpha>0){
+    ctx.strokeStyle=impact.id==='front'||impact.id==='rear'?`rgba(155,255,191,${alpha})`:`rgba(255,168,114,${alpha})`;
+    ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.x,s.y,11+27*(1-alpha),0,Math.PI*2);ctx.stroke();
+   }
+ }
+ if(pointer){
+   const s=screen(LAUNCHER);ctx.strokeStyle='#f3bd70';ctx.lineWidth=2;ctx.setLineDash([4,5]);
+   ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(pointer.x,pointer.y);ctx.stroke();ctx.setLineDash([]);
+ }
+}
+function reset(){
+ pointer=null;flight=null;impact=null;aim={...defaultTarget};power=.58;setupPreview();
+ $('#status').textContent='Ready. Pull from the launcher, aim and release.';
+}
+function start(e){
+ if(e.button!==0&&e.pointerType==='mouse')return;
+ if(flight)return;
+ const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/r.width),y=(e.clientY-r.top)*(canvas.height/r.height);
+ const s=screen(LAUNCHER);
+ if(Math.hypot(x-s.x,y-s.y)>Math.max(65,Math.min(canvas.width,canvas.height)*.14))return;
+ pointer={id:e.pointerId,startX:x,startY:y,x,y};
+ canvas.setPointerCapture(e.pointerId);
+ canvas.focus({preventScroll:true});e.preventDefault();
+}
+function drag(e){
+ if(!pointer||pointer.id!==e.pointerId)return;
+ const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/r.width),y=(e.clientY-r.top)*(canvas.height/r.height);
+ pointer.x=x;pointer.y=y;
+ const s=screen(LAUNCHER);
+ const dx=x-s.x,dy=y-s.y;
+ power=clamp(Math.hypot(dx,dy)/Math.max(70,canvas.height*.37),.12,1);
+ // Pull-back sets shot direction, opposite the drag, by intersecting the orthographic ground plane.
+ const reach=Math.max(1,Math.hypot(dx,dy)),projection=unproject(s.x-dx*2.2,s.y-dy*2.2);
+ const delta={x:projection.x-LAUNCHER.x,z:projection.z-LAUNCHER.z};
+ const distance=Math.hypot(delta.x,delta.z);
+ if(distance>.1){aim={x:LAUNCHER.x+delta.x/distance*clamp(reach/CAMERA.scale*1.6,1,16),z:LAUNCHER.z+delta.z/distance*clamp(reach/CAMERA.scale*1.6,1,16)};}
+ setupPreview();e.preventDefault();
+}
+function cancel(e){
+ if(pointer&&(e==null||e.pointerId===pointer.id)){pointer=null;setupPreview();}
+}
+function release(e){
+ if(!pointer||e.pointerId!==pointer.id)return;
+ drag(e);pointer=null;
+ flight={path:preview,elapsed:0};
+ $('#target').textContent='In flight';
+ $('#status').textContent='Shot launched; predicted first solid is '+(preview.impact?.label??'none');
+ e.preventDefault();
+}
+canvas.addEventListener('pointerdown',start);
+canvas.addEventListener('pointermove',drag);
+canvas.addEventListener('pointerup',release);
+canvas.addEventListener('pointercancel',cancel);
+canvas.addEventListener('lostpointercapture',cancel);
+window.addEventListener('blur',()=>cancel(null));
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){cancel(null);return;}if(e.key.toLowerCase()==='r'){reset();}});
+$('#reset').addEventListener('click',reset);
+$('#loft').addEventListener('input',e=>{loft=Number(e.target.value)*Math.PI/180;$('#loft-value').textContent=e.target.value+'°';if(!flight)setupPreview();});
+function frame(ms){
+ const dt=Math.min(.05,Math.max(0,(ms-last)/1000));last=ms;now=ms/1000;
+ if(flight){
+   flight.elapsed=Math.min(flight.path.flightTime,flight.elapsed+dt);
+   if(flight.elapsed>=flight.path.flightTime){
+     const hit=flight.path.impact;
+     if(hit){impact={...hit,at:now};$('#target').textContent=hit.label;$('#status').textContent='Impact: '+hit.label+'. Reset (R) for another shot.';}
+     else{$('#target').textContent='Miss';$('#status').textContent='No impact. Reset to retry.';}
+     flight=null;
+   }
+ }
+ paint();requestAnimationFrame(frame);
+}
+reset();requestAnimationFrame(frame);
