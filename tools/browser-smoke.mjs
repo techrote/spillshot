@@ -69,7 +69,7 @@ try{
  await call('Page.enable');
  await call('Runtime.enable');
  await call('Page.navigate',{url:url+'/'});
- await eventually(async()=>evaluate('document.readyState==="complete"&&!!document.querySelector("#yard")&&document.querySelector("#yard").width>0'),'game initialized');
+ await eventually(async()=>evaluate('document.readyState==="complete"&&document.querySelector("#yard")?.dataset.ready==="true"'),'game initialized');
  const scene=await evaluate(`(async()=>{
   const sh=await import('/src/shot.js'),c=document.querySelector('#yard'),rect=c.getBoundingClientRect();
   const projected=sh.project(sh.LAUNCHER,{x:0,y:1.1,z:0});
@@ -107,10 +107,9 @@ try{
   await move(scene.x+p.dx,scene.y+p.dy);
   const preview=await state();
   assert.equal(preview.target,label,'preview first solid for '+label);
+  assert.match(preview.status,/Release to fire/,'charged pointer drag for '+label);
   await end(scene.x+p.dx,scene.y+p.dy);
-  console.log('AFTER RELEASE',label,JSON.stringify(await state()),'visibility',await evaluate('document.visibilityState'),'exceptions',JSON.stringify(exceptions));
-  await sleep(1300);
-  console.log('AFTER 1.3s',label,JSON.stringify(await state()),'exceptions',JSON.stringify(exceptions));
+  assert.match((await state()).status,/Shot launched/,'released pointer fires '+label);
   await eventually(async()=>{const s=await state();return s.status.includes('Impact: '+label)?s:null},'live impact '+label,6500);
   console.log('PASS predictive/live '+label+' agreement');
   await evaluate('document.querySelector("#reset").click()');
