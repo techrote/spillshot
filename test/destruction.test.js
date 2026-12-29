@@ -46,6 +46,22 @@ test('weak pier fractures locally and releases only its unsupported roof section
  assert.ok(w.events.some(e=>e.type==='land'&&e.id==='roof-left'));
  assert.ok(!w.parts.get('roof-right').settled,'neighbor has not fallen');
 });
+test('individually breakable joint severs load path without destroying its supporting pier',()=>{
+ const w=createDestruction();
+ assert.equal(w.parts.get('west-joint').hp,1);
+ assert.equal(w.parts.get('east-joint').hp,1);
+ const impact=applyImpact(w,hit('west-joint',{x:-2.9,y:3.52,z:1.8}));
+ assert.equal(impact.kind,'fracture');
+ assert.ok(w.parts.get('west-joint').broken);
+ assert.ok(!w.parts.get('front').broken,'pier survives a joint-only hit');
+ assert.ok(w.parts.get('roof-left').falling,'west span loses its only anchored path');
+ assert.ok(!w.parts.get('roof-right').falling,'east span remains supported');
+ const other=createDestruction();
+ applyImpact(other,hit('east-joint',{x:-1.25,y:3.55,z:1.8}));
+ assert.ok(other.parts.get('roof-right').falling);
+ assert.ok(!other.parts.get('steel').broken);
+ assert.ok(!other.parts.get('roof-left').falling);
+});
 test('steel has substantial strength; loss of its last root releases only its connected bay',()=>{
  const w=createDestruction();
  for(let i=0;i<3;i++){

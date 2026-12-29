@@ -39,6 +39,7 @@ function label(p,text,color='#d5e6e1'){
 const colors={brittle:['#edab60','#955c36','#ae703d','#ffc67c'],
  steel:['#8cb3c0','#3c606b','#597e88','#b3d5de'],
  infill:['#d7bb82','#896b45','#bb985d','#f6dca9'],
+ joint:['#f1d48f','#a57a32','#c29c52','#fff0b7'],
  static:['#697778','#3e535a','#52696c','#9eaa9f']};
 const stationary=STATIC_OBSTACLES.flatMap(b=>cuboid(b,b.id==='front-wall'?['#6c8791','#435c65','#58737b','#92a7ac']:colors.static));
 function decorate(){
