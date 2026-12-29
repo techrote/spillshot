@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {existsSync} from 'node:fs';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,mkdir,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -115,6 +115,9 @@ try{
   assert.match((await state()).status,/Shot launched/,'released pointer fires '+label);
   await eventually(async()=>{const s=await state();return s.status.includes('Impact: '+label)?s:null},'live impact '+label,6500);
   console.log('PASS predictive/live '+label+' agreement');
+  const screenshot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+  await mkdir('artifacts',{recursive:true});
+  await writeFile('artifacts/impact-'+id+'.png',Buffer.from(screenshot.data,'base64'));
   await evaluate('document.querySelector("#reset").click()');
  }
  // Esc cancels a charged drag. Mouse release following cancellation must not fire.
@@ -134,6 +137,17 @@ try{
  s=await state();
  required(s.status.includes('Shot launched')||s.status.includes('Impact:'),'release outside canvas resolves deterministically');
  await evaluate('document.querySelector("#reset").click()');
+ // A real touch gesture must also launch and hit a deliberate pier.
+ const touchAim=await candidate('front');
+ required(touchAim,'touch ballistic aim for front pier');
+ await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:scene.x,y:scene.y,id:1}]});
+ await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:scene.x+touchAim.dx,y:scene.y+touchAim.dy,id:1}]});
+ assert.match((await state()).status,/Release to fire/,'touch drag arms launcher');
+ await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ assert.match((await state()).status,/Shot launched/,'touch release launches shot');
+ await eventually(async()=>{const s=await state();return s.status.includes('Impact: Front pier')?s:null},'touch pier impact',6500);
+ console.log('PASS touch front pier impact');
+ await evaluate('document.querySelector("#reset").click()');
  // Native touch event path must cancel without a phantom shot.
  await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:scene.x,y:scene.y,id:1}]});
  await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:scene.x-55,y:scene.y+70,id:1}]});
@@ -141,7 +155,7 @@ try{
  s=await state();
  required(!s.status.includes('Shot launched')&&!s.status.includes('In flight'),'touch cancellation does not fire');
  required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
- console.log('Browser acceptance passed (mouse, touch cancel, both piers, release outside, reset).');
+ console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
 }finally{
  try{ws?.close();}catch{}
  for(const p of [browser,server]){try{p?.kill('SIGKILL');}catch{}}
