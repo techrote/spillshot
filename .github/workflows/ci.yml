@@ -15,3 +15,9 @@ jobs:
       - run: npm test
       - run: npm run test:wasm
       - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spillshot-aiming-yard-impacts
+          path: artifacts/impact-*.png
+          if-no-files-found: warn
