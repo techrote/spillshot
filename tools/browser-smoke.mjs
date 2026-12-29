@@ -218,6 +218,22 @@ try{
  assert.equal(structure.parts['roof-left'].settled,false,'reset restores roof');
  assert.equal(structure.debris,0,'reset clears debris');
  console.log('PASS real shot weak-pier fracture, support-driven collapse, settle and reset');
+ // Joint-only break: the supporting pier survives, but its roof loses the only rooted connection.
+ await evaluate('document.querySelector("#reset").click()');
+ await evaluate('document.querySelector("#demo-joint").click()');
+ assert.match((await state()).status,/Shot launched/,'joint demo launched via ballistics');
+ await eventually(async()=>{const s=await state();return s.status.includes('Impact: West joint')?s:null},'live joint impact',7000);
+ structure=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
+ assert.equal(structure.parts['west-joint'].broken,true,'breakable joint directly fractured');
+ assert.equal(structure.parts.front.broken,false,'joint-only hit preserves the pier');
+ assert.equal(structure.parts['roof-right'].falling,false,'east bay remains supported');
+ await eventually(async()=>{
+  const s=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
+  return s.parts['roof-left'].settled?s:null;
+ },'west span falls after joint-only fracture',7000);
+ const jointImage=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+ await writeFile('artifacts/impact-joint-only-collapse.png',Buffer.from(jointImage.data,'base64'));
+ console.log('PASS direct joint fracture releases west roof without destroying pier');
  required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
  console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
 }finally{

@@ -6,8 +6,8 @@ const authored=[
  {id:'front',label:'Front pier',material:'brittle',hp:1,anchor:true,box:box(-3.6,0,.85,-2.2,3.6,2.1)},
  {id:'rear',label:'Rear pier',material:'steel',hp:4,anchor:true,box:box(2,0,-2.9,3.35,3.8,-1.55)},
  {id:'steel',label:'Steel support',material:'steel',hp:4,anchor:true,box:box(-1.67,0,.88,-.8,3.6,2.08)},
- {id:'west-joint',label:'West joint',material:'joint',hp:1,connections:['front'],box:box(-3.3,3.45,1.04,-2.55,3.65,1.93)},
- {id:'east-joint',label:'East joint',material:'joint',hp:1,connections:['steel'],box:box(-1.51,3.45,1.04,-.99,3.65,1.93)},
+ {id:'west-joint',label:'West joint',material:'joint',hp:1,connections:['front'],box:box(-3.3,3.39,2.11,-2.55,3.59,2.275)},
+ {id:'east-joint',label:'East joint',material:'joint',hp:1,connections:['steel'],box:box(-1.51,3.39,2.11,-.99,3.59,2.275)},
  {id:'roof-left',label:'West span',material:'steel',hp:5,connections:['west-joint'],box:box(-3.85,3.6,.7,-2.0,4.15,2.3),chunk:true},
  {id:'roof-right',label:'East span',material:'steel',hp:5,connections:['east-joint'],box:box(-1.85,3.6,.7,-.65,4.15,2.3),chunk:true}
 ];

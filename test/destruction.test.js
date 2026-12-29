@@ -93,7 +93,7 @@ test('new world reconstructs all authored pieces and debris without retaining da
 });
 test('demo trajectories use the identical first swept collision as playable shots',()=>{
  const w=createDestruction();
- for(const id of ['front','panel-1-1']){
+ for(const id of ['front','panel-1-1','west-joint']){
   const solution=findDemonstration(w,id);
   assert.ok(solution,'No reachable guided trajectory for '+id);
   assert.equal(solution.path.impact?.id,id);

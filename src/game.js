@@ -64,7 +64,7 @@ function decorate(){
     id==='front'?'#ffca88':'#a8e3e9');
  }
  const left=world.parts.get('roof-left');
- if(!left.broken&&!left.settled)label({x:-2.9,y:left.box.max.y+left.offset+.25,z:1.5},'WEST SPAN','#ffd394');
+ if(!left.broken&&!left.settled)label({x:-3.55,y:left.box.max.y+left.offset+1.06,z:1.3},'WEST SPAN','#ffd394');
  for(const d of world.debris){
   const s=screen(d);ctx.globalAlpha=clamp(1-d.age/6,0,1);ctx.fillStyle=colors[d.material]?.[0]??'#b5aaaa';
   ctx.fillRect(s.x-3,s.y-3,Math.max(2,d.size*42*viewZoom()),Math.max(2,d.size*42*viewZoom()));ctx.globalAlpha=1;
@@ -191,6 +191,7 @@ function demo(id){
 }
 $('#demo-pier').addEventListener('click',()=>demo('front'));
 $('#demo-panel').addEventListener('click',()=>demo('panel-1-1'));
+$('#demo-joint').addEventListener('click',()=>demo('west-joint'));
 canvas.addEventListener('pointerdown',start);
 canvas.addEventListener('pointermove',drag);
 canvas.addEventListener('pointerup',release);
