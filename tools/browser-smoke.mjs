@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {existsSync} from 'node:fs';
+import {mkdtemp,readFile,rm,mkdir,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setTimeout as sleep} from 'node:timers/promises';
+
+const chrome=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
+assert.ok(chrome,'Chrome/Chromium is required for browser acceptance');
+const root=await mkdtemp(join(tmpdir(),'spillshot-chrome-'));
+let server,browser,ws,serial=0;
+const pending=new Map(),exceptions=[];
+function launch(command,args){return spawn(command,args,{stdio:['ignore','pipe','pipe']});}
+async function eventually(fn,label,timeout=20000){
+ const start=Date.now();let lastError;
+ while(Date.now()-start<timeout){
+  try{const value=await fn();if(value)return value;}catch(e){lastError=e;}
+  await sleep(85);
+ }
+ throw new Error('Timed out: '+label+(lastError?' ('+lastError.message+')':''));
+}
+function call(method,params={}){
+ return new Promise((resolve,reject)=>{
+  const id=++serial;
+  pending.set(id,{resolve,reject});
+  ws.send(JSON.stringify({id,method,params}));
+  setTimeout(()=>{if(pending.has(id)){pending.delete(id);reject(new Error('CDP timeout: '+method));}},15000).unref();
+ });
+}
+async function evaluate(expression){
+ const message=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+ if(message.exceptionDetails)throw new Error('Page evaluation error: '+JSON.stringify(message.exceptionDetails));
+ return message.result?.value;
+}
+async function dispatch(type,x,y,button='none',buttons=0){
+ return call('Input.dispatchMouseEvent',{type,x,y,button,buttons,clickCount:type==='mouseMoved'?0:1});
+}
+async function begin(x,y){
+ await dispatch('mouseMoved',x,y);
+ await dispatch('mousePressed',x,y,'left',1);
+}
+async function move(x,y){await dispatch('mouseMoved',x,y,'left',1);}
+async function end(x,y){await dispatch('mouseReleased',x,y,'left',0);}
+async function state(){return evaluate('({target:document.querySelector("#target").textContent,status:document.querySelector("#status").textContent})');}
+function required(value,description){assert.ok(value,description);console.log('PASS '+description);}
+try{
+ server=launch(process.execPath,['tools/serve.mjs','0']);
+ let serverText='';
+ server.stdout.on('data',chunk=>{serverText+=String(chunk);});
+ const url=await eventually(()=>serverText.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0],'test server ready');
+ browser=launch(chrome,['--headless=new','--window-size=1280,900','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-allow-origins=*','--remote-debugging-port=0','--user-data-dir='+root,'about:blank']);
+ const portFile=join(root,'DevToolsActivePort');
+ const port=Number((await eventually(async()=>existsSync(portFile)?(await readFile(portFile,'utf8')).split('\n')[0]:null,'Chrome DevTools port')).trim());
+ const pages=await eventually(async()=>{const r=await fetch('http://127.0.0.1:'+port+'/json/list');return r.ok?await r.json():null;},'page endpoint');
+ const page=pages.find(x=>x.type==='page');
+ required(page?.webSocketDebuggerUrl,'CDP page target available');
+ ws=new WebSocket(page.webSocketDebuggerUrl);
+ await once(ws,'open');
+ ws.addEventListener('message',event=>{
+  const message=JSON.parse(event.data);
+  if(message.method==='Runtime.exceptionThrown')exceptions.push(message.params.exceptionDetails.text);
+  if(message.id&&pending.has(message.id)){
+   const handler=pending.get(message.id);pending.delete(message.id);
+   message.error?handler.reject(new Error(JSON.stringify(message.error))):handler.resolve(message.result||{});
+  }
+ });
+ await call('Page.enable');
+ await call('Runtime.enable');
+ await call('Page.navigate',{url:url+'/'});
+ await eventually(async()=>evaluate('document.readyState==="complete"&&document.querySelector("#yard")?.dataset.ready==="true"'),'game initialized');
+ await evaluate('document.querySelector("#yard").scrollIntoView({block:"center",behavior:"instant"})');
+ await sleep(70);
+ const getScene=async()=>evaluate(`(async()=>{
+  const sh=await import('/src/shot.js'),c=document.querySelector('#yard'),rect=c.getBoundingClientRect();
+  const projected=sh.project(sh.LAUNCHER,{x:0,y:1.1,z:0});
+  const z=Math.min(c.width/(sh.BOARD.width*sh.CAMERA.scale*1.65),c.height/(sh.BOARD.depth*sh.CAMERA.scale*1.55));
+  return {x:rect.left+(c.width/2+projected.x*z)*rect.width/c.width,y:rect.top+(c.height*.55+projected.y*z)*rect.height/c.height,
+    right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height,pixelWidth:c.width,pixelHeight:c.height};
+ })()`);
+ let scene=await getScene();
+ required(scene.x>0&&scene.y>0&&scene.x<scene.right&&scene.y<scene.bottom,'launcher visible within canvas');
+ assert.equal(await evaluate(`document.elementFromPoint(${scene.x},${scene.y})?.id`),'yard','launcher is actually hit-testable in viewport');
+ const candidate=async(id)=>{
+  return evaluate(`(async()=>{
+    const sh=await import('/src/shot.js'),c=document.querySelector('#yard'),rect=c.getBoundingClientRect();
+    const z=Math.min(c.width/(sh.BOARD.width*sh.CAMERA.scale*1.65),c.height/(sh.BOARD.depth*sh.CAMERA.scale*1.55));
+    const base=sh.groundFromScreen(0,0);
+    const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+    const choices=[];
+    for(let dy=-170;dy<=160;dy+=8)for(let dx=-225;dx<=160;dx+=8){
+     const px=dx*c.width/rect.width,py=dy*c.height/rect.height,reach=Math.max(1,Math.hypot(px,py));
+     const power=clamp(Math.hypot(dx,dy)/(rect.height*.37),.12,1);
+     const next=sh.groundFromScreen(-px*2.2/z,-py*2.2/z);
+     const vx=next.x-base.x,vz=next.z-base.z,dist=Math.hypot(vx,vz);
+     if(dist<.1||Math.hypot(dx,dy)<8)continue;
+     const d=clamp(reach/(sh.CAMERA.scale*z)*1.6,1,16);
+     const aim={x:sh.LAUNCHER.x+vx/dist*d,z:sh.LAUNCHER.z+vz/dist*d};
+     const result=sh.trace(sh.aimAt(aim,power,32*Math.PI/180).velocity);
+     if(result.impact?.id===${JSON.stringify(id)})choices.push({dx,dy,power,aim,flightTime:result.flightTime});
+    }
+    choices.sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy));
+    return choices[0]||null;
+  })()`);
+ };
+ // Same normalized displacement at desktop and narrow mobile, with different DPR.
+ const gesture=async()=>{
+  const dx=-scene.height*.22,dy=scene.height*.16;
+  await begin(scene.x,scene.y);await move(scene.x+dx,scene.y+dy);
+  assert.match((await state()).status,/Release to fire/);
+  const heading=await evaluate('JSON.parse(document.querySelector("#yard").dataset.heading)');
+  await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await end(scene.x+dx,scene.y+dy);
+  return heading;
+ };
+ const tapChecks=async()=>{
+  await begin(scene.x,scene.y);await end(scene.x,scene.y);
+  assert.doesNotMatch((await state()).status,/Shot launched|Impact:/);
+  await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:scene.x,y:scene.y,id:1}]});
+  await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  assert.doesNotMatch((await state()).status,/Shot launched|Impact:/);
+ };
+ await tapChecks();
+ const desktopHeading=await gesture();
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
+ await sleep(200);
+ await evaluate('document.querySelector("#yard").scrollIntoView({block:"center"})');
+ await sleep(100);scene=await getScene();
+ await tapChecks();
+ const mobileHeading=await gesture();
+ assert.ok(Math.hypot(desktopHeading[0]-mobileHeading[0],desktopHeading[1]-mobileHeading[1])<.015,'normalized gesture heading invariant');
+ console.log('PASS desktop/mobile heading and mouse/touch tap rejection');
+ await call('Emulation.clearDeviceMetricsOverride');await sleep(200);
+ await evaluate('document.querySelector("#yard").scrollIntoView({block:"center"})');
+ await sleep(100);scene=await getScene();
+ for(const [id,label] of [['front','Front pier'],['rear','Rear pier']]){
+  const p=await candidate(id);
+  required(p,'computed reachable ballistic aim for '+label);
+  await begin(scene.x,scene.y);
+  await move(scene.x+p.dx,scene.y+p.dy);
+  const preview=await state();
+  assert.equal(preview.target,label,'preview first solid for '+label);
+  assert.match(preview.status,/Release to fire/,'charged pointer drag for '+label);
+  await end(scene.x+p.dx,scene.y+p.dy);
+  assert.match((await state()).status,/Shot launched/,'released pointer fires '+label);
+  await eventually(async()=>{const s=await state();return s.status.includes('Impact: '+label)?s:null},'live impact '+label,6500);
+  console.log('PASS predictive/live '+label+' agreement');
+  const screenshot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+  await mkdir('artifacts',{recursive:true});
+  await writeFile('artifacts/impact-'+id+'.png',Buffer.from(screenshot.data,'base64'));
+  await evaluate('document.querySelector("#reset").click()');
+ }
+ // Esc cancels a charged drag. Mouse release following cancellation must not fire.
+ await begin(scene.x,scene.y);
+ await move(scene.x-45,scene.y+65);
+ await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+ await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+ await end(scene.x-45,scene.y+65);
+ let s=await state();
+ required(!s.status.includes('Shot launched')&&!s.status.includes('In flight'),'Escape cancels without firing');
+ // Pointer capture guarantees release outside the canvas still launches.
+ await begin(scene.x,scene.y);
+ await move(scene.x-60,scene.y+50);
+ const outside={x:scene.right+25,y:scene.bottom+25};
+ await move(outside.x,outside.y);
+ await end(outside.x,outside.y);
+ s=await state();
+ required(s.status.includes('Shot launched')||s.status.includes('Impact:'),'release outside canvas resolves deterministically');
+ await evaluate('document.querySelector("#reset").click()');
+ // A real touch gesture must also launch and hit a deliberate pier.
+ const touchAim=await candidate('front');
+ required(touchAim,'touch ballistic aim for front pier');
+ await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:scene.x,y:scene.y,id:1}]});
+ await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:scene.x+touchAim.dx,y:scene.y+touchAim.dy,id:1}]});
+ assert.match((await state()).status,/Release to fire/,'touch drag arms launcher');
+ await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ assert.match((await state()).status,/Shot launched/,'touch release launches shot');
+ await eventually(async()=>{const s=await state();return s.status.includes('Impact: Front pier')?s:null},'touch pier impact',6500);
+ console.log('PASS touch front pier impact');
+ await evaluate('document.querySelector("#reset").click()');
+ // Native touch event path must cancel without a phantom shot.
+ await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:scene.x,y:scene.y,id:1}]});
+ await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:scene.x-55,y:scene.y+70,id:1}]});
+ await call('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+ s=await state();
+ required(!s.status.includes('Shot launched')&&!s.status.includes('In flight'),'touch cancellation does not fire');
+ required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
+ console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
+}finally{
+ try{ws?.close();}catch{}
+ for(const p of [browser,server]){try{p?.kill('SIGKILL');}catch{}}
+ await rm(root,{recursive:true,force:true,maxRetries:4,retryDelay:200});
+}
