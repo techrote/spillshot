@@ -79,6 +79,8 @@ export function applyImpact(world,hit){
  }
  return {kind:broken?'fracture':'dent',hit:p.id,remaining:p.hp,released:world.events.filter(e=>e.type==='release').map(e=>e.id)};
 }
+export const structureMoving=world=>[...world.parts.values()].some(p=>p.falling&&!p.broken);
+const overlapXZ=(a,b)=>a.min.x<b.max.x&&a.max.x>b.min.x&&a.min.z<b.max.z&&a.max.z>b.min.z;
 export function stepDestruction(world,dt){
  // Clamp to stable increments even after background tab suspension.
  let remaining=Math.min(Math.max(dt,0),.08);
@@ -87,9 +89,17 @@ export function stepDestruction(world,dt){
   for(const p of world.parts.values()){
    if(!p.falling||p.broken)continue;
    p.vy-=GRAVITY*h;
+   const old=partBox(p);
+   let floor=0;
+   for(const b of STATIC_OBSTACLES)if(overlapXZ(old,b)&&b.max.y<=old.min.y+1e-8)floor=Math.max(floor,b.max.y);
+   for(const other of world.parts.values()){
+    if(other===p||other.broken||other.falling)continue;
+    const b=partBox(other);
+    if(overlapXZ(old,b)&&b.max.y<=old.min.y+1e-8)floor=Math.max(floor,b.max.y);
+   }
    p.offset+=p.vy*h;
-   if(p.box.min.y+p.offset<=0){
-    p.offset=-p.box.min.y;p.vy=0;p.falling=false;p.settled=true;
+   if(p.box.min.y+p.offset<=floor){
+    p.offset=floor-p.box.min.y;p.vy=0;p.falling=false;p.settled=true;
     if(!p.landed){p.landed=true;shed(world,p,p.chunk?13:3);world.events.push({type:'land',id:p.id});}
    }
   }

@@ -1,5 +1,5 @@
 import {BOARD,LAUNCHER,TARGETS,OBSTACLES,CAMERA,project,groundFromScreen,aimAt,trace,sampleTrace,lerp} from './shot.js';
-import {createDestruction,getColliders,STATIC_OBSTACLES,partBox,applyImpact,stepDestruction,summarize,findDemonstration} from './destruction.js';
+import {createDestruction,getColliders,STATIC_OBSTACLES,partBox,applyImpact,stepDestruction,summarize,findDemonstration,structureMoving} from './destruction.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
@@ -139,7 +139,7 @@ function reset(){
 }
 function start(e){
  if(e.button!==0&&e.pointerType==='mouse')return;
- if(flight||pointer)return;
+ if(flight||pointer||structureMoving(world))return;
  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/r.width),y=(e.clientY-r.top)*(canvas.height/r.height);
  const s=screen(LAUNCHER);
  if(Math.hypot(x-s.x,y-s.y)>Math.max(65,Math.min(canvas.width,canvas.height)*.14))return;
@@ -173,13 +173,13 @@ function release(e){
  launch();e.preventDefault();
 }
 function launch(){
- if(flight)return;
+ if(flight||structureMoving(world))return;
  flight={path:preview,elapsed:0,startedAt:performance.now()/1000};
  $('#target').textContent='In flight';
  $('#status').textContent='Shot launched; predicted first solid is '+(preview.impact?.label??'none');
 }
 function demo(id){
- if(flight)return;
+ if(flight||structureMoving(world))return;
  const solution=findDemonstration(world,id);
  if(!solution){$('#status').textContent='No clear trajectory to '+id+'; reset to retry.';return;}
  aim=solution.aim;power=solution.power;loft=solution.loft;
@@ -203,7 +203,9 @@ $('#reset').addEventListener('click',reset);
 $('#loft').addEventListener('input',e=>{loft=Number(e.target.value)*Math.PI/180;$('#loft-value').textContent=e.target.value+'°';if(!flight)setupPreview();});
 function frame(ms){
  const dt=Math.min(.05,Math.max(0,(ms-last)/1000));last=ms;now=ms/1000;
+ const wasMoving=structureMoving(world);
  stepDestruction(world,dt);
+ if(wasMoving&&!structureMoving(world)){setupPreview();$('#status').textContent='Structure settled. Ready for another shot.';}
  if(flight){
    flight.elapsed=Math.min(flight.path.flightTime,Math.max(0,now-flight.startedAt));
    if(flight.elapsed>=flight.path.flightTime){
@@ -220,6 +222,9 @@ function frame(ms){
      flight=null;
    }
  }
+ const moving=structureMoving(world);
+ for(const id of ['demo-pier','demo-panel','demo-joint'])$( '#'+id).disabled=!!flight||moving;
+ if(moving&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · Structure settling — firing temporarily held.';
  const summary=summarize(world);
  $('#structure-status').textContent='West span: '+(summary.parts['roof-left'].falling?'FALLING':summary.parts['roof-left'].settled?'LANDED':'SUPPORTED')+
   ' · East span: '+(summary.parts['roof-right'].falling?'FALLING':summary.parts['roof-right'].settled?'LANDED':'SUPPORTED')+

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {segmentImpact,trace,aimAt} from '../src/shot.js';
-import {createDestruction,getColliders,partBox,applyImpact,stepDestruction,recomputeSupports,summarize,findDemonstration} from '../src/destruction.js';
+import {createDestruction,getColliders,partBox,applyImpact,stepDestruction,recomputeSupports,summarize,findDemonstration,structureMoving} from '../src/destruction.js';
 const hit=(id,point={x:0,y:2,z:1})=>({id,point});
 test('authored grounded graph keeps independent roof spans and decorative panels supported',()=>{
  const w=createDestruction(),rooted=recomputeSupports(w);
@@ -100,4 +100,12 @@ test('demo trajectories use the identical first swept collision as playable shot
   const recheck=trace(aimAt(solution.aim,solution.power,solution.loft).velocity,{obstacles:getColliders(w)});
   assert.equal(recheck.impact?.id,id);
  }
+});
+
+test('joint-only roof never penetrates intact pier and settles on its top',()=>{
+ const w=createDestruction();applyImpact(w,hit('west-joint'));
+ const roof=w.parts.get('roof-left'),pier=w.parts.get('front');
+ assert.ok(structureMoving(w));
+ for(let i=0;i<240;i++){stepDestruction(w,1/120);assert.ok(partBox(roof).min.y>=partBox(pier).max.y-1e-8);}
+ assert.ok(roof.settled);assert.equal(partBox(roof).min.y,partBox(pier).max.y);assert.ok(!structureMoving(w));
 });

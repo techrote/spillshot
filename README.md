@@ -44,3 +44,5 @@ The yard now has a **brittle west pier**, a **steel east frame**, nine individua
 Use **Demo: drop west span**, **Demo: local infill hole**, and **Demo: shear west joint** for repeatable real ballistic examples. They choose a physically validated trajectory, then run the same projectile and collision pipeline as mouse/touch. For manual aiming, drag from the launcher; fire more shots or press **R/Reset** to reconstruct the entire scene. The live structural status shows supported, falling and landed states.
 
 Core logic is isolated in `src/destruction.js`, with no donor lab edits or new dependencies. `npm test` includes structural graph and first-contact tests. `npm run test:browser` checks all three destructive examples in a real Chromium session and writes screenshots to `artifacts/`.
+
+Falling sections land on surviving solid tops or the ground. Firing is held while structural pieces move; cosmetic debris does not block shots. The preview refreshes once the structure settles.

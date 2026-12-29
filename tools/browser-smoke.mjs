@@ -206,12 +206,18 @@ try{
  structure=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
  assert.equal(structure.parts.front.broken,true,'brittle pier fractured');
  assert.equal(structure.parts['roof-right'].falling,false,'neighbor standing');
+ assert.equal(await evaluate('document.querySelector("#demo-panel").disabled'),true,'demo held while roof moves');
+ await begin(scene.x,scene.y);await move(scene.x-45,scene.y+65);await end(scene.x-45,scene.y+65);
+ assert.equal((await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)')).shots,1,'quick follow-up held');
  await eventually(async()=>{
   const s=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
   return s.parts['roof-left'].settled&&s.debris>0?s:null;
  },'unsupported roof lands with debris',7000);
+ await eventually(()=>evaluate('!document.querySelector("#demo-panel").disabled'),'firing unlocked after settling');
  const roofImage=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
  await writeFile('artifacts/impact-span-collapse.png',Buffer.from(roofImage.data,'base64'));
+ await evaluate('document.querySelector("#demo-panel").click()');
+ await eventually(async()=>{const s=await state();return s.status.includes('Impact: Infill panel')?s:null},'successful follow-up after settling',7000);
  await evaluate('document.querySelector("#reset").click()');
  structure=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
  assert.equal(structure.parts.front.broken,false,'reset restores pier');
