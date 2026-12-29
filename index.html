@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spillshot · Aiming yard</title>
+<title>Spillshot · Destruction yard</title>
 <link rel="stylesheet" href="./game.css">
 </head>
 <body>
 <main>
-<header><div><p class="eyebrow">Spillshot / Trial 01</p><h1>THE AIMING YARD</h1><p class="intro">One launcher. Two structural piers. Pick the first surface deliberately.</p></div><a href="./engine-lab.html?map=classic&amp;sim=js">VoxelSand donor lab ↗</a></header>
+<header><div><p class="eyebrow">Spillshot / Trial 02</p><h1>THE BREAKING YARD</h1><p class="intro">Fracture brittle piers, punch holes in infill and watch unsupported spans fall.</p></div><a href="./engine-lab.html?map=classic&amp;sim=js">VoxelSand donor lab ↗</a></header>
 <section class="layout">
 <div class="game-wrap">
 <canvas id="yard" role="img" aria-label="Fixed isometric industrial yard. Pull away from the launcher to aim and release to fire." tabindex="0"></canvas>
@@ -17,9 +17,10 @@
 <aside>
 <div class="panel"><span class="eyebrow">TARGET</span><strong id="target">No shot yet</strong><p id="status" aria-live="polite">Drag from the launcher to a target, then release.</p></div>
 <div class="panel"><label for="loft">Launch elevation <output id="loft-value">32°</output></label><input id="loft" type="range" min="15" max="75" value="32"><small>Change elevation to clear the front wall.</small></div>
+<div class="panel"><span class="eyebrow">STRUCTURAL INTEGRITY</span><p id="structure-status">Both spans supported</p><div class="example-actions"><button id="demo-pier" type="button">Demo: drop west span</button><button id="demo-panel" type="button">Demo: local infill hole</button></div><small>Demonstrations launch genuine ballistic shots; they do not trigger scripted collapse.</small></div>
 <div class="panel"><span class="eyebrow">POWER</span><div class="bar"><div id="power"></div></div><p id="power-text">Pull back to charge</p></div>
 <button id="reset" type="button">Reset shot (R)</button>
-<p class="help">Mouse or touch: press near the launcher, drag back towards the bottom of the board, and release. Red impact marker = wall or ground; green = pier. Esc, pointer cancellation or loss of focus never fires. Reset to try another shot.</p>
+<p class="help">Mouse or touch: press near the launcher, drag back towards the bottom of the board, and release. Red impact marker = wall or ground; green = a destructible solid. Esc, pointer cancellation or loss of focus never fires. A brittle support fractures in one hit; steel requires repeated impacts. Infill holes do not collapse supported spans. Reset to rebuild everything.</p>
 </aside>
 </section>
 <footer>Development slice · Predictive and live flight use the same sampled path. <a href="./engine-lab.html?map=classic&amp;sim=js">Run independent engine lab</a></footer>

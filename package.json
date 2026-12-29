@@ -7,6 +7,7 @@
     "test": "node --test",
     "build:blood": "node tools/build-blood.mjs",
     "test:wasm": "node tools/compare-blood.mjs",
-    "test:browser": "node tools/browser-smoke.mjs"
+    "test:browser": "node tools/browser-smoke.mjs",
+    "test:destruction": "node --test test/destruction.test.js"
   }
 }

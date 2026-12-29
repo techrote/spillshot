@@ -186,6 +186,38 @@ try{
  await call('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
  s=await state();
  required(!s.status.includes('Shot launched')&&!s.status.includes('In flight'),'touch cancellation does not fire');
+ // Structural gameplay: the real projectile must punch one tile without disconnecting its bay.
+ await evaluate('document.querySelector("#reset").click()');
+ await evaluate('document.querySelector("#demo-panel").click()');
+ assert.match((await state()).status,/Shot launched/,'infill demo launched via ballistics');
+ await eventually(async()=>{const s=await state();return s.status.includes('Impact: Infill panel')?s:null},'infill live impact',7000);
+ let structure=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
+ assert.equal(structure.parts['panel-1-1'].broken,true,'local panel tile fractured');
+ assert.equal(structure.parts['roof-left'].falling,false,'panel hit keeps west span supported');
+ assert.equal(structure.parts['roof-right'].falling,false,'panel hit keeps east span supported');
+ const panelImage=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+ await writeFile('artifacts/impact-panel-hole.png',Buffer.from(panelImage.data,'base64'));
+ console.log('PASS guided infill hole without structural collapse');
+ // Destroy the single real west foundation. West span must fall and land; east remains rooted.
+ await evaluate('document.querySelector("#reset").click()');
+ await evaluate('document.querySelector("#demo-pier").click()');
+ assert.match((await state()).status,/Shot launched/,'pier demo launched via ballistics');
+ await eventually(async()=>{const s=await state();return s.status.includes('Impact: Front pier')?s:null},'weak pier impact',7000);
+ structure=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
+ assert.equal(structure.parts.front.broken,true,'brittle pier fractured');
+ assert.equal(structure.parts['roof-right'].falling,false,'neighbor standing');
+ await eventually(async()=>{
+  const s=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
+  return s.parts['roof-left'].settled&&s.debris>0?s:null;
+ },'unsupported roof lands with debris',7000);
+ const roofImage=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+ await writeFile('artifacts/impact-span-collapse.png',Buffer.from(roofImage.data,'base64'));
+ await evaluate('document.querySelector("#reset").click()');
+ structure=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
+ assert.equal(structure.parts.front.broken,false,'reset restores pier');
+ assert.equal(structure.parts['roof-left'].settled,false,'reset restores roof');
+ assert.equal(structure.debris,0,'reset clears debris');
+ console.log('PASS real shot weak-pier fracture, support-driven collapse, settle and reset');
  required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
  console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
 }finally{

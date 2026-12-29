@@ -36,3 +36,11 @@ The lab, sources, test fixtures and compiled Wasm kernel were transplanted from 
 The game uses a fixed orthographic three-quarter projection. Press close to the launcher on mouse or touch, drag in the opposite direction of the intended shot to charge, and release to fire. A dashed trajectory, ground reticle and first-solid marker are calculated by the same world-space sample path used for playback. The pier names appear in the prediction and impact readout. Press **R** or **Reset** to retry. **Escape**, pointer cancellation and window blur abort a drag without launching; release outside the board remains captured and fires predictably.
 
 Run `npm run test:browser` with Chrome or Chromium installed (override `CHROME_BIN` if needed). This launches a real headless browser and tests deliberate ballistic hits on both piers, live/prediction agreement, outside release, cancellation and reset. The donor lab remains available at `/engine-lab.html?map=classic&sim=js`.
+
+## Structural destruction (issue #2)
+
+The yard now has a **brittle west pier**, a **steel east frame**, nine individually breakable **decorative infill tiles**, two independently supported spans and a steel rear pier. Actual swept collision identifies the first intact solid before damage is applied. Each shot affects only that part: brittle/infill pieces break on impact; steel takes four hits. Removing a foundation severs its authored support connections. Only parts without a remaining rooted support path start falling. Their rigid box persists while falling, settles on the ground and sheds small fragments. Unconnected neighboring sections remain standing.
+
+Use **Demo: drop west span** and **Demo: local infill hole** for repeatable real ballistic examples. They choose a physically validated trajectory, then run the same projectile and collision pipeline as mouse/touch. For manual aiming, drag from the launcher; fire more shots or press **R/Reset** to reconstruct the entire scene. The live structural status shows supported, falling and landed states.
+
+Core logic is isolated in `src/destruction.js`, with no donor lab edits or new dependencies. `npm test` includes structural graph and first-contact tests. `npm run test:browser` checks the two examples in a real Chromium session and writes screenshots to `artifacts/`.
