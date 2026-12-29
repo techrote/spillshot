@@ -86,20 +86,25 @@ export function stepDestruction(world,dt){
  let remaining=Math.min(Math.max(dt,0),.08);
  while(remaining>0){
   const h=Math.min(remaining,1/120);remaining-=h;
-  for(const p of world.parts.values()){
-   if(!p.falling||p.broken)continue;
+  // Resolve lower pieces first, independently of authored Map insertion order.
+  const moving=[...world.parts.values()].filter(p=>p.falling&&!p.broken).sort((a,b)=>partBox(a).min.y-partBox(b).min.y||a.id.localeCompare(b.id));
+  for(const p of moving){
    p.vy-=GRAVITY*h;
    const old=partBox(p);
    let floor=0;
    for(const b of STATIC_OBSTACLES)if(overlapXZ(old,b)&&b.max.y<=old.min.y+1e-8)floor=Math.max(floor,b.max.y);
    for(const other of world.parts.values()){
-    if(other===p||other.broken||other.falling)continue;
+    if(other===p||other.broken)continue;
     const b=partBox(other);
     if(overlapXZ(old,b)&&b.max.y<=old.min.y+1e-8)floor=Math.max(floor,b.max.y);
    }
    p.offset+=p.vy*h;
    if(p.box.min.y+p.offset<=floor){
-    p.offset=floor-p.box.min.y;p.vy=0;p.falling=false;p.settled=true;
+    p.offset=floor-p.box.min.y;p.vy=0;
+    // Contact with a moving lower piece is not a final landing.
+    const movingSupport=moving.some(other=>other!==p&&other.falling&&!other.broken&&overlapXZ(old,partBox(other))&&Math.abs(partBox(other).max.y-floor)<1e-8);
+    if(movingSupport)continue;
+    p.falling=false;p.settled=true;
     if(!p.landed){p.landed=true;shed(world,p,p.chunk?13:3);world.events.push({type:'land',id:p.id});}
    }
   }

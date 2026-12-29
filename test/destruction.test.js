@@ -40,8 +40,11 @@ test('weak pier fractures locally and releases only its unsupported roof section
  assert.equal(getColliders(w).length,initial-1);
  let count=0;
  while(!w.parts.get('roof-left').settled&&count++<80)stepDestruction(w,.05);
- assert.ok(w.parts.get('roof-left').settled,'roof lands on ground');
- assert.equal(partBox(w.parts.get('roof-left')).min.y,0);
+ assert.ok(w.parts.get('roof-left').settled,'roof lands on surviving joint rubble');
+ const joint=w.parts.get('west-joint');
+ assert.ok(joint.settled);assert.ok(Math.abs(partBox(joint).min.y)<1e-8);
+ assert.ok(Math.abs(partBox(w.parts.get('roof-left')).min.y-partBox(joint).max.y)<1e-8);
+ assert.ok(Math.abs(partBox(joint).max.y-.2)<1e-8);
  assert.ok(w.debris.length>10,'landing sheds fragments');
  assert.ok(w.events.some(e=>e.type==='land'&&e.id==='roof-left'));
  assert.ok(!w.parts.get('roof-right').settled,'neighbor has not fallen');
@@ -108,4 +111,17 @@ test('joint-only roof never penetrates intact pier and settles on its top',()=>{
  assert.ok(structureMoving(w));
  for(let i=0;i<240;i++){stepDestruction(w,1/120);assert.ok(partBox(roof).min.y>=partBox(pier).max.y-1e-8);}
  assert.ok(roof.settled);assert.equal(partBox(roof).min.y,partBox(pier).max.y);assert.ok(!structureMoving(w));
+});
+
+test('pier collapse has nonpenetrating order-independent roof and joint landing',()=>{
+ const a=createDestruction(),b=createDestruction();b.parts=new Map([...b.parts].reverse());
+ for(const w of [a,b])applyImpact(w,hit('front'));
+ for(let i=0;i<240;i++)for(const w of [a,b]){
+  stepDestruction(w,1/120);
+  assert.ok(partBox(w.parts.get('roof-left')).min.y>=partBox(w.parts.get('west-joint')).max.y-1e-8);
+ }
+ for(const id of ['roof-left','west-joint']){
+  assert.deepEqual(partBox(a.parts.get(id)),partBox(b.parts.get(id)));
+  assert.ok(a.parts.get(id).settled&&b.parts.get(id).settled);
+ }
 });
