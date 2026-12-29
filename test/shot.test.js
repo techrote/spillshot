@@ -46,3 +46,18 @@ test('continuous swept collision catches a thin obstacle between coarse samples'
 test('segment-box respects parallel outside segments',()=>{
   assert.equal(segmentBox({x:20,y:1,z:0},{x:20,y:2,z:0},OBSTACLES[0]),null);
 });
+
+test('ballistic shot can deliberately strike both separated piers',()=>{
+ const front=trace(aimAt({x:-2.9,z:1.5},.4,32*Math.PI/180).velocity);
+ const rear=trace(aimAt({x:2.7,z:-2.2},.95,23.5*Math.PI/180).velocity);
+ assert.equal(front.impact?.id,'front');
+ assert.equal(rear.impact?.id,'rear');
+});
+test('foreground occluder is a real collision object; trajectory and hit follow same orthographic world',()=>{
+ const foreground=OBSTACLES.find(x=>x.id==='foreground-screen');
+ assert.ok(foreground);
+ const a={x:4,y:2,z:4},b={x:4,y:2,z:-2};
+ assert.equal(segmentImpact(a,b).id,'foreground-screen');
+ const p=project(foreground.max),q=groundFromScreen(p.x,p.y);
+ assert.ok(Number.isFinite(q.x)&&Number.isFinite(q.z));
+});
