@@ -78,6 +78,8 @@ try{
     right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height,pixelWidth:c.width,pixelHeight:c.height};
  })()`);
  required(scene.x>0&&scene.y>0&&scene.x<scene.right&&scene.y<scene.bottom,'launcher visible within canvas');
+ console.log('LAUNCH DEBUG',JSON.stringify(scene),await evaluate(`({hit:document.elementFromPoint(${scene.x},${scene.y})?.outerHTML.slice(0,250),rect:(()=>{const r=document.querySelector('#yard').getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height}})(),ready:document.querySelector('#yard').dataset.ready})`));
+ await evaluate(`window.__inputDebug=[];for(const type of ['pointerdown','pointermove','pointerup','lostpointercapture','mousedown','mousemove'])document.querySelector('#yard').addEventListener(type,e=>window.__inputDebug.push({type,id:e.pointerId,button:e.button,buttons:e.buttons,x:e.clientX,y:e.clientY}),{capture:true})`);
  const candidate=async(id)=>{
   return evaluate(`(async()=>{
     const sh=await import('/src/shot.js'),c=document.querySelector('#yard'),rect=c.getBoundingClientRect();
@@ -104,7 +106,9 @@ try{
   const p=await candidate(id);
   required(p,'computed reachable ballistic aim for '+label);
   await begin(scene.x,scene.y);
+  console.log('BEGIN DEBUG',JSON.stringify(await state()),await evaluate('window.__inputDebug.slice(-6)'));
   await move(scene.x+p.dx,scene.y+p.dy);
+  console.log('DRAG DEBUG',JSON.stringify(await state()),await evaluate('window.__inputDebug.slice(-10)'));
   const preview=await state();
   assert.equal(preview.target,label,'preview first solid for '+label);
   assert.match(preview.status,/Release to fire/,'charged pointer drag for '+label);
