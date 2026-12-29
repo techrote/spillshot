@@ -133,6 +133,7 @@ function paint(){
 }
 function reset(){
  pointer=null;flight=null;impact=null;world=createDestruction();aim={...defaultTarget};power=.58;setupPreview();
+ canvas.dataset.structure=JSON.stringify(summarize(world));
  $('#status').textContent='Ready. Pull from the launcher, aim and release.';
 }
 function start(e){
