@@ -72,13 +72,14 @@ try{
  await eventually(async()=>evaluate('document.readyState==="complete"&&document.querySelector("#yard")?.dataset.ready==="true"'),'game initialized');
  await evaluate('document.querySelector("#yard").scrollIntoView({block:"center",behavior:"instant"})');
  await sleep(70);
- const scene=await evaluate(`(async()=>{
+ const getScene=async()=>evaluate(`(async()=>{
   const sh=await import('/src/shot.js'),c=document.querySelector('#yard'),rect=c.getBoundingClientRect();
   const projected=sh.project(sh.LAUNCHER,{x:0,y:1.1,z:0});
   const z=Math.min(c.width/(sh.BOARD.width*sh.CAMERA.scale*1.65),c.height/(sh.BOARD.depth*sh.CAMERA.scale*1.55));
   return {x:rect.left+(c.width/2+projected.x*z)*rect.width/c.width,y:rect.top+(c.height*.55+projected.y*z)*rect.height/c.height,
     right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height,pixelWidth:c.width,pixelHeight:c.height};
  })()`);
+ let scene=await getScene();
  required(scene.x>0&&scene.y>0&&scene.x<scene.right&&scene.y<scene.bottom,'launcher visible within canvas');
  assert.equal(await evaluate(`document.elementFromPoint(${scene.x},${scene.y})?.id`),'yard','launcher is actually hit-testable in viewport');
  const candidate=async(id)=>{
@@ -90,10 +91,10 @@ try{
     const choices=[];
     for(let dy=-170;dy<=160;dy+=8)for(let dx=-225;dx<=160;dx+=8){
      const px=dx*c.width/rect.width,py=dy*c.height/rect.height,reach=Math.max(1,Math.hypot(px,py));
-     const power=clamp(reach/Math.max(70,c.height*.37),.12,1);
+     const power=clamp(Math.hypot(dx,dy)/(rect.height*.37),.12,1);
      const next=sh.groundFromScreen(-px*2.2/z,-py*2.2/z);
      const vx=next.x-base.x,vz=next.z-base.z,dist=Math.hypot(vx,vz);
-     if(dist<.1)continue;
+     if(dist<.1||Math.hypot(dx,dy)<8)continue;
      const d=clamp(reach/(sh.CAMERA.scale*z)*1.6,1,16);
      const aim={x:sh.LAUNCHER.x+vx/dist*d,z:sh.LAUNCHER.z+vz/dist*d};
      const result=sh.trace(sh.aimAt(aim,power,32*Math.PI/180).velocity);
@@ -103,6 +104,37 @@ try{
     return choices[0]||null;
   })()`);
  };
+ // Same normalized displacement at desktop and narrow mobile, with different DPR.
+ const gesture=async()=>{
+  const dx=-scene.height*.22,dy=scene.height*.16;
+  await begin(scene.x,scene.y);await move(scene.x+dx,scene.y+dy);
+  assert.match((await state()).status,/Release to fire/);
+  const heading=await evaluate('JSON.parse(document.querySelector("#yard").dataset.heading)');
+  await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await end(scene.x+dx,scene.y+dy);
+  return heading;
+ };
+ const tapChecks=async()=>{
+  await begin(scene.x,scene.y);await end(scene.x,scene.y);
+  assert.doesNotMatch((await state()).status,/Shot launched|Impact:/);
+  await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:scene.x,y:scene.y,id:1}]});
+  await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  assert.doesNotMatch((await state()).status,/Shot launched|Impact:/);
+ };
+ await tapChecks();
+ const desktopHeading=await gesture();
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
+ await sleep(200);
+ await evaluate('document.querySelector("#yard").scrollIntoView({block:"center"})');
+ await sleep(100);scene=await getScene();
+ await tapChecks();
+ const mobileHeading=await gesture();
+ assert.ok(Math.hypot(desktopHeading[0]-mobileHeading[0],desktopHeading[1]-mobileHeading[1])<.015,'normalized gesture heading invariant');
+ console.log('PASS desktop/mobile heading and mouse/touch tap rejection');
+ await call('Emulation.clearDeviceMetricsOverride');await sleep(200);
+ await evaluate('document.querySelector("#yard").scrollIntoView({block:"center"})');
+ await sleep(100);scene=await getScene();
  for(const [id,label] of [['front','Front pier'],['rear','Rear pier']]){
   const p=await candidate(id);
   required(p,'computed reachable ballistic aim for '+label);

@@ -3,6 +3,7 @@ const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const DRAG_THRESHOLD=8; // CSS pixels, independent of device pixel ratio.
 const defaultTarget={x:-3,z:1.5};
 let aim={...defaultTarget};
 const center={x:0,y:1.1,z:0};
@@ -54,12 +55,14 @@ function decorate(){
 function setupPreview(){
  const trajectory=aimAt(aim,power,loft);
  preview=trace(trajectory.velocity);
+ const v=trajectory.velocity, h=Math.hypot(v.x,v.z);
+ canvas.dataset.heading=JSON.stringify([v.x/h,v.z/h]);
  $('#power').style.width=Math.round(power*100)+'%';
  $('#power-text').textContent=Math.round(power*100)+'% · pull-back charge';
  if(!flight){
    const hit=preview.impact;
    $('#target').textContent=hit?.label??'No impact';
-   $('#status').textContent=pointer?'Release to fire · '+(hit?.id??'miss'):'Drag from the launcher to aim; release to fire.';
+   $('#status').textContent=pointer?.armed?'Release to fire · '+(hit?.id??'miss'):pointer?'Pull back to arm':'Drag from the launcher to aim; release to fire.';
  }
 }
 function paint(){
@@ -117,7 +120,8 @@ function start(e){
  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/r.width),y=(e.clientY-r.top)*(canvas.height/r.height);
  const s=screen(LAUNCHER);
  if(Math.hypot(x-s.x,y-s.y)>Math.max(65,Math.min(canvas.width,canvas.height)*.14))return;
- pointer={id:e.pointerId,startX:x,startY:y,x,y};
+ pointer={id:e.pointerId,startX:e.clientX,startY:e.clientY,x,y,armed:false};
+ setupPreview();
  canvas.setPointerCapture(e.pointerId);
  canvas.focus({preventScroll:true});e.preventDefault();
 }
@@ -125,15 +129,15 @@ function drag(e){
  if(!pointer||pointer.id!==e.pointerId)return;
  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/r.width),y=(e.clientY-r.top)*(canvas.height/r.height);
  pointer.x=x;pointer.y=y;
- const s=screen(LAUNCHER);
- const dx=x-s.x,dy=y-s.y;
- power=clamp(Math.hypot(dx,dy)/Math.max(70,canvas.height*.37),.12,1);
- // Pull-back sets shot direction, opposite the drag, by intersecting the orthographic ground plane.
- const reach=Math.max(1,Math.hypot(dx,dy)),projection=unproject(s.x-dx*2.2,s.y-dy*2.2);
- const origin=unproject(s.x,s.y);
- const delta={x:projection.x-origin.x,z:projection.z-origin.z};
- const distance=Math.hypot(delta.x,delta.z);
- if(distance>.1){aim={x:LAUNCHER.x+delta.x/distance*clamp(reach/(CAMERA.scale*viewZoom())*1.6,1,16),z:LAUNCHER.z+delta.z/distance*clamp(reach/CAMERA.scale*1.6,1,16)};}
+ const cssX=e.clientX-pointer.startX,cssY=e.clientY-pointer.startY;
+ pointer.armed=Math.hypot(cssX,cssY)>=DRAG_THRESHOLD;
+ if(!pointer.armed){setupPreview();e.preventDefault();return;}
+ const dx=cssX*canvas.width/r.width,dy=cssY*canvas.height/r.height;
+ power=clamp(Math.hypot(cssX,cssY)/(r.height*.37),.12,1);
+ // Invert a screen displacement with a common scale, then use its unit heading.
+ const origin=groundFromScreen(0,0),projection=groundFromScreen(-cssX,-cssY);
+ const vx=projection.x-origin.x,vz=projection.z-origin.z,distance=Math.hypot(vx,vz);
+ aim={x:LAUNCHER.x+vx/distance,z:LAUNCHER.z+vz/distance};
  setupPreview();e.preventDefault();
 }
 function cancel(e){
@@ -141,7 +145,8 @@ function cancel(e){
 }
 function release(e){
  if(!pointer||e.pointerId!==pointer.id)return;
- drag(e);pointer=null;
+ drag(e);const armed=pointer.armed;pointer=null;
+ if(!armed){setupPreview();return;}
  flight={path:preview,elapsed:0,startedAt:performance.now()/1000};
  $('#target').textContent='In flight';
  $('#status').textContent='Shot launched; predicted first solid is '+(preview.impact?.label??'none');
