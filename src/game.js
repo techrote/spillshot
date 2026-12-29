@@ -142,7 +142,7 @@ function cancel(e){
 function release(e){
  if(!pointer||e.pointerId!==pointer.id)return;
  drag(e);pointer=null;
- flight={path:preview,elapsed:0};
+ flight={path:preview,elapsed:0,startedAt:performance.now()/1000};
  $('#target').textContent='In flight';
  $('#status').textContent='Shot launched; predicted first solid is '+(preview.impact?.label??'none');
  e.preventDefault();
@@ -159,7 +159,7 @@ $('#loft').addEventListener('input',e=>{loft=Number(e.target.value)*Math.PI/180;
 function frame(ms){
  const dt=Math.min(.05,Math.max(0,(ms-last)/1000));last=ms;now=ms/1000;
  if(flight){
-   flight.elapsed=Math.min(flight.path.flightTime,flight.elapsed+dt);
+   flight.elapsed=Math.min(flight.path.flightTime,Math.max(0,now-flight.startedAt));
    if(flight.elapsed>=flight.path.flightTime){
      const hit=flight.path.impact;
      if(hit){impact={...hit,at:now};$('#target').textContent=hit.label;$('#status').textContent='Impact: '+hit.label+'. Reset (R) for another shot.';}
@@ -167,6 +167,6 @@ function frame(ms){
      flight=null;
    }
  }
- paint();requestAnimationFrame(frame);
+ paint();canvas.dataset.ready='true';requestAnimationFrame(frame);
 }
 reset();requestAnimationFrame(frame);
