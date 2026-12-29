@@ -228,7 +228,7 @@ try{
  await evaluate('document.querySelector("#reset").click()');
  await evaluate('document.querySelector("#demo-joint").click()');
  assert.match((await state()).status,/Shot launched/,'joint demo launched via ballistics');
- await eventually(async()=>{const s=await state();return s.status.includes('Impact: West joint')?s:null},'live joint impact',7000);
+ await eventually(async()=>{const s=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');return s.shots===1&&s.parts['west-joint'].broken&&s.events.some(e=>e.type==='fracture'&&e.id==='west-joint')?s:null},'live joint fracture',7000);
  structure=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
  assert.equal(structure.parts['west-joint'].broken,true,'breakable joint directly fractured');
  assert.equal(structure.parts.front.broken,false,'joint-only hit preserves the pier');
@@ -237,6 +237,13 @@ try{
   const s=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
   return s.parts['roof-left'].settled?s:null;
  },'west span falls after joint-only fracture',7000);
+ structure=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
+ assert.equal(structure.parts['roof-left'].offset,0,'roof rests on intact pier without penetration');
+ assert.ok(structure.events.some(e=>e.type==='land'&&e.id==='roof-left'),'roof landing recorded');
+ assert.equal(structure.parts.front.broken,false);
+ assert.equal(structure.parts['roof-right'].settled,false);
+ assert.equal((await state()).target,'West joint','impact readout persists after settling');
+ assert.match((await state()).status,/Impact: West joint.*Structure settled/);
  const jointImage=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
  await writeFile('artifacts/impact-joint-only-collapse.png',Buffer.from(jointImage.data,'base64'));
  console.log('PASS direct joint fracture releases west roof without destroying pier');

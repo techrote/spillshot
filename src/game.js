@@ -205,7 +205,7 @@ function frame(ms){
  const dt=Math.min(.05,Math.max(0,(ms-last)/1000));last=ms;now=ms/1000;
  const wasMoving=structureMoving(world);
  stepDestruction(world,dt);
- if(wasMoving&&!structureMoving(world)){setupPreview();$('#status').textContent='Structure settled. Ready for another shot.';}
+ if(wasMoving&&!structureMoving(world)){setupPreview();if(impact)$('#target').textContent=impact.label;$('#status').textContent=(impact?'Impact: '+impact.label+' · ':'')+'Structure settled. Ready for another shot.';}
  if(flight){
    flight.elapsed=Math.min(flight.path.flightTime,Math.max(0,now-flight.startedAt));
    if(flight.elapsed>=flight.path.flightTime){
