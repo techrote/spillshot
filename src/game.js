@@ -6,9 +6,10 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const defaultTarget={x:-3,z:1.5};
 let aim={...defaultTarget};
 const center={x:0,y:1.1,z:0};
-const light='#f1b16a';
-function screen(p){const q=project(p,center);return{x:canvas.width/2+q.x,y:canvas.height*.55+q.y,depth:q.depth};}
-function unproject(x,y){return groundFromScreen(x-canvas.width/2,y-canvas.height*.55);}
+// Keep the board legible on phones and high-density displays while preserving one orthographic world projection.
+function viewZoom(){return Math.min(canvas.width/(BOARD.width*CAMERA.scale*1.65),canvas.height/(BOARD.depth*CAMERA.scale*1.55));}
+function screen(p){const q=project(p,center),z=viewZoom();return{x:canvas.width/2+q.x*z,y:canvas.height*.55+q.y*z,depth:q.depth};}
+function unproject(x,y){const z=viewZoom();return groundFromScreen((x-canvas.width/2)/z,(y-canvas.height*.55)/z);}
 function polygon(points,fill,stroke,width=1){
  ctx.beginPath();points.forEach((p,i)=>{const v=screen(p);i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y);});ctx.closePath();
  if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
@@ -112,7 +113,7 @@ function reset(){
 }
 function start(e){
  if(e.button!==0&&e.pointerType==='mouse')return;
- if(flight)return;
+ if(flight||pointer)return;
  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/r.width),y=(e.clientY-r.top)*(canvas.height/r.height);
  const s=screen(LAUNCHER);
  if(Math.hypot(x-s.x,y-s.y)>Math.max(65,Math.min(canvas.width,canvas.height)*.14))return;
@@ -129,9 +130,10 @@ function drag(e){
  power=clamp(Math.hypot(dx,dy)/Math.max(70,canvas.height*.37),.12,1);
  // Pull-back sets shot direction, opposite the drag, by intersecting the orthographic ground plane.
  const reach=Math.max(1,Math.hypot(dx,dy)),projection=unproject(s.x-dx*2.2,s.y-dy*2.2);
- const delta={x:projection.x-LAUNCHER.x,z:projection.z-LAUNCHER.z};
+ const origin=unproject(s.x,s.y);
+ const delta={x:projection.x-origin.x,z:projection.z-origin.z};
  const distance=Math.hypot(delta.x,delta.z);
- if(distance>.1){aim={x:LAUNCHER.x+delta.x/distance*clamp(reach/CAMERA.scale*1.6,1,16),z:LAUNCHER.z+delta.z/distance*clamp(reach/CAMERA.scale*1.6,1,16)};}
+ if(distance>.1){aim={x:LAUNCHER.x+delta.x/distance*clamp(reach/(CAMERA.scale*viewZoom())*1.6,1,16),z:LAUNCHER.z+delta.z/distance*clamp(reach/CAMERA.scale*1.6,1,16)};}
  setupPreview();e.preventDefault();
 }
 function cancel(e){
