@@ -13,7 +13,8 @@ export const OBSTACLES = Object.freeze([
   ...TARGETS,
   {id:'front-wall',label:'Front screen',min:{x:-0.45,y:0,z:0.5},max:{x:1.8,y:2.65,z:0.86}},
   {id:'back-wall',label:'Back retaining wall',min:{x:-5.6,y:0,z:-4.9},max:{x:5.6,y:2.2,z:-4.55}},
-  {id:'crate',label:'Service crate',min:{x:3.7,y:0,z:2.8},max:{x:4.7,y:1.25,z:3.8}}
+  {id:'crate',label:'Service crate',min:{x:3.7,y:0,z:2.8},max:{x:4.7,y:1.25,z:3.8}},
+  {id:'foreground-screen',label:'Foreground screen',min:{x:3.1,y:0,z:.3},max:{x:5.3,y:3.4,z:1.3}}
 ]);
 export const CAMERA = Object.freeze({yaw:Math.PI/4, elevation:Math.PI/5, scale:36});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -47,7 +48,7 @@ export function aimAt(target,power=0.55,loft=0.53){
   const flat={x:target.x-LAUNCHER.x,y:0,z:target.z-LAUNCHER.z};
   const distance=Math.hypot(flat.x,flat.z);
   const horiz=normalize(flat);
-  const elevation=clamp(loft,.12,1.25);
+  const elevation=clamp(loft,.12,75*Math.PI/180);
   const velocity=mul({x:horiz.x*Math.cos(elevation),y:Math.sin(elevation),z:horiz.z*Math.cos(elevation)},SPEED_MIN+(SPEED_MAX-SPEED_MIN)*clamp(power,0,1));
   return {velocity,distance,target,power:clamp(power,0,1),loft:elevation};
 }
@@ -76,9 +77,6 @@ export function segmentImpact(a,b){
   if(a.y>=0&&b.y<=0){
     const fraction=a.y/(a.y-b.y);
     if(!best||fraction<best.fraction)best={id:'ground',label:'Ground',fraction,point:lerp(a,b,fraction),face:'y'};
-  }
-  if(Math.abs(b.x)>BOARD.width/2+1||Math.abs(b.z)>BOARD.depth/2+1){
-    // Trajectories still run to ground; no invisible side-wall collisions.
   }
   return best;
 }
