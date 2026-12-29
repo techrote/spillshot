@@ -108,6 +108,9 @@ try{
   const preview=await state();
   assert.equal(preview.target,label,'preview first solid for '+label);
   await end(scene.x+p.dx,scene.y+p.dy);
+  console.log('AFTER RELEASE',label,JSON.stringify(await state()),'visibility',await evaluate('document.visibilityState'),'exceptions',JSON.stringify(exceptions));
+  await sleep(1300);
+  console.log('AFTER 1.3s',label,JSON.stringify(await state()),'exceptions',JSON.stringify(exceptions));
   await eventually(async()=>{const s=await state();return s.status.includes('Impact: '+label)?s:null},'live impact '+label,6500);
   console.log('PASS predictive/live '+label+' agreement');
   await evaluate('document.querySelector("#reset").click()');
