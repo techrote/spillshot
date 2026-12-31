@@ -37,8 +37,16 @@ export const DRY_YARDS=Object.freeze([
  solids:[box('cradle-upper','Upper shelf','brittle',1,[-2.1,2.15,-1.5],[-.7,2.4,.20]),box('cradle-lower','Lower cradle','brittle',1,[-2.22,.68,-1.65],[-.58,.96,.45]),
  box('cradle-column','Tower post','steel',4,[-3.65,0,-1.8],[-3.25,3.4,.65]),box('cradle-header','Tower cross member','steel',4,[-3.65,3.4,-1.8],[-.58,3.65,.65]),box('cradle-east','Apron guard','steel',4,[3.3,0,-2.5],[3.62,1.0,2.3])],
  cargo:[cargo('cradle-amber','Amber',-1.4,2.4+POD_RADIUS,-.55,'solid'),cargo('cradle-teal','Teal',1.35,POD_RADIUS,1.53,'ground')],
- hints:['cradle-upper','cradle-lower','cradle-teal'],aimHints:{'cradle-upper':[-1.4,.2,.94,15],'cradle-lower':[-1.4,.45,.38,15],'cradle-teal':[1.35,1.75,.18,15]}}
-
+ hints:['cradle-upper','cradle-lower','cradle-teal'],aimHints:{'cradle-upper':[-1.4,.2,.94,15],'cradle-lower':[-1.4,.45,.38,15],'cradle-teal':[1.35,1.75,.18,15]}},
+ {id:'split-chute',name:'08 · Split Chute',title:'THE SPLIT CHUTE',brief:'Release the gravity chute and clear the reinforced stop to retrieve both pods.',help:'Breaking the bronze lock tilts the shared chute. Teal rolls freely, but the reinforced stop catches Amber. Open the stop with two impacts to finish the transfer.',
+ trench:{x0:-3.1,x1:3.1,z0:-2.4,z1:.95,floor:-.8},deck:{x:0,halfWidth:2.5,hingeZ:3.8,height:1.55,length:3.35,maxAngle:Math.asin(1.47/3.35)},
+ hinge:box('chute-hinge','Deck hinge','steel',4,[-2.4,0,3.62],[2.4,1.46,3.98]),
+ locks:['chute-lock'],
+ solids:[box('chute-lock','Chute lock','joint',1,[1.65,0,.40],[2.38,1.54,.71]),
+ box('chute-stop','Reinforced stop','infill',2,[-2.12,0,.97],[-.7,1.85,1.30]),
+ box('chute-left','Service post','steel',4,[-3.5,0,-1.3],[-3.18,2.7,2.3]),box('chute-right','Service post','steel',4,[3.18,0,-.3],[3.5,2.2,2.3])],
+ cargo:[cargo('chute-amber','Amber',-1.4,1.55+POD_RADIUS,2.45,'deck'),cargo('chute-teal','Teal',1.4,1.55+POD_RADIUS,2.45,'deck')],
+ hints:['chute-lock','chute-stop'],aimHints:{'chute-lock':[1.885,.71,.26,60],'chute-stop':[-1.41,1.3,.28,21]}}
 ]);
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const inBoard=(x,z)=>Math.abs(x)<=BOARD.width/2&&Math.abs(z)<=BOARD.depth/2;

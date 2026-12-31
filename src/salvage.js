@@ -134,7 +134,13 @@ function advancePod(g,p,h){
   if(before.x<=x0){p.x=x0;p.vx*=-.18;}
   else if(before.x>=x1){p.x=x1;p.vx*=-.18;}
   else if(before.z<=z0){p.z=z0;p.vz*=-.18;}
-  else if(before.z>=z1){p.z=z1;p.vz*=-.18;}
+  else if(before.z>=z1){
+   p.z=z1;
+   // A pod pressed against a downstream stop on a fully lowered chute is
+   // supported by that wall. Settle its negligible rebound; gravity resumes
+   // on the next step after the stop is physically removed.
+   p.vz=rolling&&deck&&g.deck.angle===deck.maxAngle&&Math.abs(p.vz)<.06?0:p.vz*-.18;
+  }
  }
 
  const top=deck?deckSurface(g.deck.angle,p.x,p.z,deck):null;

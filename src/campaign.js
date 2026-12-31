@@ -14,6 +14,10 @@ export const STAGES=Object.freeze([
 export const stageFor=id=>STAGES.find(s=>s.id===id)??STAGES[1];
 export const stageURL=id=>'?mode='+stageFor(id).id;
 export const nextStage=id=>STAGES[STAGES.findIndex(s=>s.id===id)+1]??null;
+export function campaignSummary(records){
+ const cleared=STAGES.filter(s=>records[s.id]);
+ return {cleared:cleared.length,total:STAGES.length,score:cleared.reduce((sum,s)=>sum+records[s.id].score,0),shots:cleared.reduce((sum,s)=>sum+records[s.id].shots,0),complete:cleared.length===STAGES.length,firstUncleared:STAGES.find(s=>!records[s.id])?.id??null};
+}
 export const RECORD_KEY='spillshot-campaign-v1';
 export function readProgress(storage){
  try{

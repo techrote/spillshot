@@ -39,3 +39,5 @@ three-shot budget, physics substeps and real first-contact ballistics.
 Baffle Run uses two hits against one actual 2-HP screen and a subsequent real cargo nudge. Removing the screen does not move cargo, and a low approach hits the surviving screen until it fractures. A cargo hint identifies the pod, not a scripted movement.
 
 Cascade Cradle uses a real intermediate support contact: removing the high shelf does not itself recover Amber, which settles on the lower cradle. The lower shelf may also be removed first while the upper one still supports the pod. The third optional hint is only shown for stages with three validated targets; it uses the same swept ballistic path.
+
+Split Chute tests gravity-driven lateral obstruction, rather than a shelf trigger: a downstream wall physically holds Amber on the inclined deck. Its negligible downstream rebound settles at the fully lowered stop, then gravity resumes after real fracture. Teal rolls down its unobstructed lane.

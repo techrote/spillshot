@@ -85,3 +85,22 @@ test('Cascade Cradle physically catches the first drop, requires the second shel
  assert.ok(beginRecoveryShot(failed));resolveRecoveryShot(failed,null,{x:0,y:0,z:0});stepRecovery(failed,1/120);
  assert.equal(failed.result.kind,'failed');assert.equal(failed.result.recovered,1);assert.equal(failed.pods[0].support,'solid');assert.equal(failed.world.parts.get('cradle-lower').broken,false);
 });
+
+test('Split Chute stop catches rolling cargo, holds through one dent, then releases through physical fracture',()=>{
+ const d=DRY_YARDS[4],g=createAuthoredYard(d),initial=recoverySummary(g);
+ for(let n=0;n<240;n++)stepRecovery(g,1/120);assert.deepEqual(recoverySummary(g),initial);
+ shot(g,'chute-lock');settle(g);
+ assert.equal(g.pods[1].status,'recovered');assert.equal(g.pods[0].status,'available');
+ assert.equal(g.pods[0].support,'deck');assert.ok(Math.abs(g.pods[0].z-1.52)<1e-8);
+ assert.equal(g.pods[0].vz,0);assert.equal(g.deck.angle,d.deck.maxAngle);
+ const trapped={...g.pods[0]};
+ for(let n=0;n<240;n++)stepRecovery(g,1/120);assert.deepEqual(g.pods[0],trapped);
+ shot(g,'chute-stop');settle(g);assert.equal(g.world.parts.get('chute-stop').hp,1);
+ assert.deepEqual(g.pods[0],trapped);
+ shot(g,'chute-stop');settle(g);assert.equal(g.result.kind,'success');assert.equal(g.result.score,200);assert.equal(g.events.some(e=>e.type==='nudge'),false);
+ const reverse=createAuthoredYard(d);shot(reverse,'chute-stop');settle(reverse);shot(reverse,'chute-stop');settle(reverse);
+ assert.deepEqual(reverse.pods,initial.pods);shot(reverse,'chute-lock');settle(reverse);assert.equal(reverse.result.score,200);
+ const fail=createAuthoredYard(d);shot(fail,'chute-lock');settle(fail);shot(fail,'chute-stop');settle(fail);
+ assert.ok(beginRecoveryShot(fail));resolveRecoveryShot(fail,null,{x:0,y:0,z:0});stepRecovery(fail,1/120);
+ assert.equal(fail.result.kind,'failed');assert.equal(fail.result.recovered,1);assert.equal(fail.world.parts.get('chute-stop').hp,1);
+});

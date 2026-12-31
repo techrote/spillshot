@@ -399,14 +399,38 @@ try{
  await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'apron cargo recovered',12000);
  cradle=await cargoState();assert.equal(cradle.result.score,200);assert.equal(cradle.result.shots,3);
  assert.deepEqual(cradle.events.filter(e=>e.type==='nudge').map(e=>e.id),['cradle-teal']);
- assert.equal(await evaluate('document.querySelector("#next-stage").hidden'),true);
+ assert.equal(await evaluate('document.querySelector("#next-stage").hidden'),false);
  assert.equal(await evaluate('JSON.parse(document.querySelector("#yard").dataset.campaign).records["cascade-cradle"].score'),200);
  await writeFile('artifacts/cascade-cradle-success.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
  await evaluate('document.querySelector("#reset").click()');
  await eventually(async()=>{const g=await cargoState();return g.remaining===3&&g.recovered===0&&!g.result?g:null},'Cascade Cradle retry');
  assert.deepEqual(await cargoState(),cradleStart);
- console.log('PASS real intermediate shelf catch, second drop, independent apron transfer, third hint, last stage and reset');
+ console.log('PASS real intermediate shelf catch, second drop, independent apron transfer, third hint, progression and reset');
 
+
+ await evaluate('document.querySelector("#level-picker").value="split-chute";document.querySelector("#level-picker").dispatchEvent(new Event("change"))');
+ await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&JSON.parse(document.querySelector("#yard").dataset.campaign).active==="split-chute"'),'Split Chute ready');
+ const chuteStart=await cargoState();
+ await writeFile('artifacts/split-chute-start.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#demo-direct").click()');
+ await eventually(async()=>{const g=await cargoState();return g.shots===1&&!g.moving&&!g.inFlight?g:null},'chute catches Amber',12000);
+ let chute=await cargoState();assert.equal(chute.recovered,1);assert.equal(chute.pods[0].support,'deck');assert.ok(Math.abs(chute.pods[0].z-1.52)<1e-6);
+ const caught=chute.pods[0];
+ await writeFile('artifacts/split-chute-caught.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#demo-latch").click()');
+ await eventually(async()=>{const g=await cargoState();return g.shots===2&&!g.inFlight&&!g.moving?g:null},'stop dented',12000);
+ chute=await cargoState();assert.deepEqual(chute.pods[0],caught);assert.equal(chute.recovered,1);
+ await evaluate('document.querySelector("#demo-latch").click()');
+ await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'stop broken; cargo settled',12000);
+ chute=await cargoState();assert.equal(chute.result.score,200);assert.ok(!chute.events.some(e=>e.type==='nudge'));
+ assert.match(await evaluate('document.querySelector("#campaign-summary").textContent'),/Campaign complete · 8\/8 yards/);
+ assert.match(await evaluate('document.querySelector("#next-stage").textContent'),/Replay campaign/);
+ await writeFile('artifacts/split-chute-finale.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#reset").click()');
+ await eventually(async()=>{const g=await cargoState();return g.remaining===3&&g.recovered===0&&!g.result?g:null},'Split Chute retry');
+ assert.deepEqual(await cargoState(),chuteStart);
+ assert.match(await evaluate('document.querySelector("#campaign-summary").textContent'),/8\/8 yards/);
+ console.log('PASS gravity chute obstruction, dented stop, fracture/resumed motion, complete campaign and retry');
  required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
  console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
 }finally{

@@ -2,7 +2,7 @@ import {BOARD,LAUNCHER,GRAVITY,CAMERA,project,groundFromScreen,aimAt,trace,sampl
 import {createDestruction,getColliders,STATIC_OBSTACLES,partBox,applyImpact,stepDestruction,summarize,findDemonstration,structureMoving} from './destruction.js';
 import {recoveryColliders,beginRecoveryShot,resolveRecoveryShot,stepRecovery,recoverySummary,recoveryMoving,canLaunch,findRecoveryShot,podBox,deckPoint,DECK,HINGE,LATCH,TRENCH} from './salvage.js';
 import {stepSluice,sluiceSummary,sluiceWater,findSluiceShot,SLUICE_DECK,SLUICE_TRENCH} from './sluice.js';
-import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult} from './campaign.js';
+import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult,campaignSummary} from './campaign.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
@@ -263,7 +263,7 @@ $('#demo-extra').addEventListener('click',()=>{if(custom?.hints[2])demo(custom.h
 for(const el of document.querySelectorAll('.practice-only'))el.hidden=!practice;
 for(const el of document.querySelectorAll('.recovery-only'))el.hidden=practice;
 if(sluice){
- document.title='Spillshot · Sluice yard';$('#mode-title').textContent='THE SLUICE YARD';$('#mode-trial').textContent='Spillshot / Trial 04';
+ document.title='Spillshot · Sluice yard';$('#mode-title').textContent='THE SLUICE YARD';$('#mode-trial').textContent='Spillshot / Campaign 03';
  $('#mode-intro').textContent='Open the cistern to wash away the clay footing, or nudge the cargo directly.';
  $('#demo-direct').textContent='Try: nudge Copper cargo';$('#demo-latch').textContent='Try: breach cistern';
  $('#fluid-panel').hidden=false;$('#salvage-help').hidden=true;$('#sluice-help').hidden=false;
@@ -296,12 +296,16 @@ function campaignUI(){
  }
  const previous=records;
  if(mode!=='practice')records=recordResult(records,activeStage.id,result,storage);
+ const overview=campaignSummary(records);
  if(previous!==records||!$('#campaign-progress').textContent){
+  $('#campaign-summary').textContent=(overview.complete?'Campaign complete · ':'')+overview.cleared+'/'+overview.total+' yards · '+overview.score+' best pts';
   $('#campaign-progress').textContent=STAGES.map(stage=>records[stage.id]?stage.name+': '+records[stage.id].score+' pts / '+records[stage.id].shots+' shot'+(records[stage.id].shots===1?'':'s'):stage.name+': not cleared').join(' | ');
  }
  const next=mode==='practice'?null:nextStage(activeStage.id);
- $('#next-stage').hidden=!(next&&result?.kind==='success');
+ const finish=mode!=='practice'&&!next&&result?.kind==='success';
+ $('#next-stage').hidden=!((next||finish)&&result?.kind==='success');
  if(next){$('#next-stage').href=stageURL(next.id);$('#next-stage').textContent='Next: '+next.name+' ↗';}
+ else if(finish){const destination=overview.firstUncleared??STAGES[0].id;$('#next-stage').href=stageURL(destination);$('#next-stage').textContent=(overview.complete?'Replay campaign':'Continue: '+stageFor(destination).name)+' ↗';}
  canvas.dataset.campaign=JSON.stringify({active:mode==='practice'?'practice':activeStage.id,records,towerShots:tower?towerShots:undefined,towerOutcome:tower?towerOutcome:undefined});
 }
 $('#demo-pier').addEventListener('click',()=>demo('front'));

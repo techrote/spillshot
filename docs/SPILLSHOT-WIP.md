@@ -167,3 +167,18 @@ Optional third hint uses existing exact swept first-contact validation and
 is only visible for stages with three targets. Existing two-hint yards
 retain their controls. Campaign progression and reset are independently
 covered. No donor or prior #7 changes.
+
+## 2026-12-31 09:16 — Split Chute and campaign finale
+
+Base 43b4fbed1ac73b7403bc14909aba4b22b0190a1b. One chute lock releases a
+two-lane inclined deck; Teal rolls into the basin, Amber is physically
+caught at z=1.52 against a reinforced wall. The original tiny repeated
+rebound would keep the yard marked moving indefinitely. Settle negligible
+downstream rebound only at the fully lowered deck when a real surviving
+wall contact exists; no velocity injection or cargo status shortcut.
+The first dent does not recover the trapped cargo; actual fracture allows
+gravity to resume and recover Amber. The reverse order also succeeds; the
+one-dent negative control fails 1/2. All eight yards now have a compact
+local summary and expandable personal records; the final yard links to
+the first uncleared yard or offers replay when all eight are cleared.
+Previous yard layouts, donor and PR #7 remain unchanged.
