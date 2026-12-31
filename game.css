@@ -7,3 +7,5 @@
 
 .campaign-record{flex:1;min-width:180px}.campaign-record strong{display:block;color:#e9e7df;font-size:.85rem}.campaign-record summary{cursor:pointer;font-size:.76rem;color:#b9cfcb}.campaign-record #campaign-progress{display:block;margin-top:5px}#next-stage{border:1px solid #678c92;padding:5px 9px;text-decoration:none;font-weight:600}
 .yard-3d{position:absolute;inset:0;pointer-events:none}.yard-overlay{position:relative;background:transparent}.viewport-note{z-index:2}
+
+.render-options summary{cursor:pointer;color:#f4c184}.render-options label{font-size:.84rem;margin-top:5px}.render-options input{width:auto;margin:0 .45em 0 0}

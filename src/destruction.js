@@ -68,13 +68,14 @@ export function applyImpact(world,hit){
  if(!p||p.broken){world.events.push({type:'solid',id:hit?.id??'miss'});return {kind:'solid',hit:hit?.id??'miss'};}
  p.hp=Math.max(0,p.hp-1);
  const broken=p.hp===0;
+ // Both real dents and fractures emit a presentation-only local witness.
+ world.effects.push({point:{...hit.point},age:0,material:p.material});
  if(broken){
   p.broken=true;p.falling=false;
   shed(world,p,p.chunk?12:p.material==='infill'?5:11,hit.point);
   world.events.push({type:'fracture',id:p.id,material:p.material});
   recomputeSupports(world);
  }else{
-  world.effects.push({point:{...hit.point},age:0,material:p.material});
   world.events.push({type:'dent',id:p.id,remaining:p.hp});
  }
  return {kind:broken?'fracture':'dent',hit:p.id,remaining:p.hp,released:world.events.filter(e=>e.type==='release').map(e=>e.id)};

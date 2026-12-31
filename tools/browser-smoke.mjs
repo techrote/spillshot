@@ -187,7 +187,7 @@ try{
  s=await state();
  required(!s.status.includes('Shot launched')&&!s.status.includes('In flight'),'touch cancellation does not fire');
  // Orbit-specific acceptance: use actual renderer and actual input, not a simulated camera.
- required(await evaluate('document.querySelector("#yard").dataset.renderer==="webgl2"'),'real WebGL2 renderer selected');
+ required(await evaluate('["webgl2","webgpu"].includes(document.querySelector("#yard").dataset.renderer)'),'real 3D renderer selected');
  await evaluate('document.querySelector("#reset").click()');
  const original=await evaluate('JSON.parse(document.querySelector("#yard").dataset.camera)');
  await begin(scene.x+scene.width*.30,scene.y-scene.height*.25);

@@ -45,5 +45,5 @@ export function sceneSnapshot({world,recovery,sluice,custom,preview,flight,colli
   if(shown.impact){const p=shown.impact.point,r=.11;push('predicted-impact',box(p.x-r,p.y-r,p.z-r,p.x+r,p.y+r,p.z+r),'launcher');}
  }
  if(flight){const p=sampleTrace(flight.path,flight.elapsed),r=.12;push('projectile',box(p.x-r,p.y-r,p.z-r,p.x+r,p.y+r,p.z+r),'launcher');}
- return {version:1,solids,lines,colliders:colliders.map(b=>({...b,min:{...b.min},max:{...b.max}}))};
+ return {version:1,solids,lines,effects:world.effects.map(e=>({point:{...e.point},age:e.age})),colliders:colliders.map(b=>({...b,min:{...b.min},max:{...b.max}}))};
 }

@@ -7,21 +7,54 @@ import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult
 import {createCamera,cameraView,pickBox} from './camera3d.js';
 import {sceneSnapshot} from './scene3d.js';
 import {createYardRenderer} from './webgl-yard.js';
+import {createGpuYardRenderer} from './webgpu-yard.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 const camera=createCamera(), touches=new Map();let orbit=null,pinch=null,renderer=null;
-const glCanvas=document.createElement?.('canvas');if(glCanvas){glCanvas.className='yard-3d';glCanvas.setAttribute('aria-hidden','true');}
-if(glCanvas&&new URLSearchParams(location.search).get('render')!=='canvas'){
- try{renderer=createYardRenderer(glCanvas);}catch(error){console.warn('WebGL2 startup failed:',error);}
+let glCanvas=null,initialized=false;
+const requestedRender=new URLSearchParams(location.search).get('render');
+const options={optics:true,outlines:true,impacts:true};
+function freshRenderCanvas(){
+ const c=document.createElement?.('canvas');if(c){c.className='yard-3d';c.setAttribute('aria-hidden','true');}return c;
 }
-if(renderer){canvas.before(glCanvas);canvas.classList.add('yard-overlay');
- $('.viewport-note').textContent='3D ORBIT · drag background • scroll zoom • Shift/right drag lift';
- canvas.setAttribute('aria-label','Orbitable industrial diorama. Drag launcher to aim or background to orbit.');
-}else if($('.viewport-note'))$('.viewport-note').textContent='CANVAS 2D · FIXED ORTHOGRAPHIC FALLBACK';
-canvas.dataset.renderer=renderer?'webgl2':'canvas2d';
-$('#home-camera').disabled=!renderer;
+function present(){
+ if(renderer){
+  canvas.before(glCanvas);canvas.classList.add('yard-overlay');
+  $('.viewport-note').textContent=renderer.kind.toUpperCase()+' · 3D ORBIT · drag background • scroll zoom • Shift/right drag lift';
+  canvas.setAttribute('aria-label','Orbitable industrial diorama. Drag launcher to aim or background to orbit.');
+ }else{
+  if($('.viewport-note'))$('.viewport-note').textContent='CANVAS 2D · FIXED ORTHOGRAPHIC FALLBACK';
+  canvas.setAttribute?.('aria-label','Fixed isometric industrial yard. Pull away from launcher to aim.');
+ }
+ canvas.dataset.renderer=renderer?.kind??'canvas2d';delete canvas.dataset.fx;
+ $('#home-camera').disabled=!renderer;
+ $('#render-options').hidden=!renderer;
+}
+function tryGL(){
+ glCanvas=freshRenderCanvas();if(!glCanvas)return;
+ try{renderer=createYardRenderer(glCanvas);}catch(error){console.warn('WebGL2 startup failed:',error);}
+ if(renderer){const owned=glCanvas;owned.addEventListener('webglcontextlost',e=>{e.preventDefault();if(glCanvas===owned)fallback(false);});}
+}
+function fallback(tryWebGL=true){
+ const previous=renderer;renderer=null;previous?.dispose?.();glCanvas?.remove();canvas.classList.remove('yard-overlay');
+ if(initialized)cancel(null);orbit=null;pinch=null;touches.clear();glCanvas=null;
+ if(tryWebGL)tryGL();
+ present();
+}
+if(requestedRender!=='canvas'&&document.createElement){
+ if(requestedRender!=='webgl'&&typeof navigator!=='undefined'&&navigator.gpu){
+  glCanvas=freshRenderCanvas();
+  const owned=glCanvas;let creating=true,lostDuringCreate=false;
+  try{renderer=await createGpuYardRenderer(owned,navigator.gpu,()=>{
+   if(creating)lostDuringCreate=true;else if(glCanvas===owned)fallback(true);
+  });}catch(error){console.warn('WebGPU startup failed:',error);}
+  creating=false;if(lostDuringCreate){renderer?.dispose?.();renderer=null;}
+ }
+ if(!renderer)tryGL(); // Never reuse a canvas whose other context was already claimed.
+}
+present();
 $('#home-camera').onclick=()=>camera.home();
-glCanvas?.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;glCanvas.remove();canvas.classList.remove('yard-overlay');canvas.dataset.renderer='canvas2d';$('.viewport-note').textContent='CANVAS 2D · CONTEXT LOST';$('#home-camera').disabled=true;cancel(null);});
+for(const key of Object.keys(options))$('#fx-'+key).addEventListener('change',e=>{options[key]=e.target.checked;});
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
 const mode=new URLSearchParams(location.search).get('mode');
 const tower=mode==='tower',practice=mode==='practice'||tower,sluice=mode==='sluice';
@@ -180,7 +213,7 @@ function paint(){
  if(renderer){
   if(glCanvas.width!==w||glCanvas.height!==h){glCanvas.width=w;glCanvas.height=h;}
   const scene=sceneSnapshot({world,recovery,sluice,custom,preview,flight,colliders:colliders()});
-  renderer.draw(scene,view());
+  try{canvas.dataset.fx=JSON.stringify(renderer.draw(scene,view(),now,options));}catch(error){console.warn('3D draw failed:',error);fallback(renderer.kind==='webgpu');return;}
   canvas.dataset.camera=JSON.stringify(camera.display);
   canvas.dataset.launcher=JSON.stringify(screen(LAUNCHER));
   canvas.dataset.shots=String(tower?towerShots:recovery?contractSummary().remaining:world.shots);
@@ -434,4 +467,4 @@ function frame(ms){
  updateRecoveryUI();campaignUI();
  paint();canvas.dataset.ready='true';requestAnimationFrame(frame);
 }
-reset();requestAnimationFrame(frame);
+reset();initialized=true;requestAnimationFrame(frame);
