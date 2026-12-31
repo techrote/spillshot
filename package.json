@@ -9,6 +9,7 @@
     "test:wasm": "node tools/compare-blood.mjs",
     "test:browser": "node tools/browser-smoke.mjs",
     "test:render": "node tools/render-smoke.mjs",
+    "test:looks": "node tools/look-smoke.mjs",
     "test:destruction": "node --test test/destruction.test.js",
     "build:wet-blood": "node tools/build-wet-blood.mjs",
     "build:wet-rust": "node tools/build-wet-rust.mjs",

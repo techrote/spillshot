@@ -92,7 +92,7 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
    u.set(view.matrix);u[16]=seconds;device.queue.writeBuffer(uniform,0,u);
    const solids=upload(data.solids,0),lines=upload(data.lines,1),liquid=upload(data.liquid,2);
    const encoder=device.createCommandEncoder();
-   const pass=encoder.beginRenderPass({colorAttachments:[{view:context.getCurrentTexture().createView(),clearValue:{r:.075,g:.12,b:.15,a:1},loadOp:'clear',storeOp:'store'}],
+   const pass=encoder.beginRenderPass({colorAttachments:[{view:context.getCurrentTexture().createView(),clearValue:{r:data.background[0],g:data.background[1],b:data.background[2],a:1},loadOp:'clear',storeOp:'store'}],
     depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store',stencilClearValue:0,stencilLoadOp:'clear',stencilStoreOp:'discard'}});
    pass.setBindGroup(0,group);
    if(solids){pass.setPipeline(solidPipeline);pass.setVertexBuffer(0,solids);pass.draw(data.solids.length/STRIDE);}
@@ -104,7 +104,7 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
     pass.setStencilReference(1);pass.setVertexBuffer(0,liquid);pass.setPipeline(waterDepth);pass.draw(data.liquid.length/STRIDE);
     pass.setPipeline(waterBlend);pass.draw(data.liquid.length/STRIDE);
    }
-   pass.end();device.queue.submit([encoder.finish()]);return {wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces};
+   pass.end();device.queue.submit([encoder.finish()]);return {wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,look:data.look};
   },dispose(){alive=false;depth?.destroy();for(const s of slots)s.buffer?.destroy();uniform.destroy();context.unconfigure();device.destroy();}};
  }catch(error){device.destroy();throw error;}
 }

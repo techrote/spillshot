@@ -24,7 +24,7 @@ export function createYardRenderer(canvas){
  for(const [name,size,offset] of [['position',3,0],['color',3,12],['water',1,24]]){const i=gl.getAttribLocation(p,name);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,STRIDE*4,offset);}
  function draw(scene,view,seconds=0, options={}){
   const data=buildYardGeometry(scene,options);
-  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.075,.12,.15,1);gl.clearDepth(1);gl.clearStencil(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
+  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(...data.background,1);gl.clearDepth(1);gl.clearStencil(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(p);gl.uniformMatrix4fv(matrix,false,view.matrix);gl.uniform1f(clock,seconds);gl.uniform1i(translucent,0);gl.bindVertexArray(vao);
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);gl.bufferData(gl.ARRAY_BUFFER,data.solids,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.solids.length/STRIDE);gl.disable(gl.POLYGON_OFFSET_FILL);
   if(data.lines.length){gl.bufferData(gl.ARRAY_BUFFER,data.lines,gl.DYNAMIC_DRAW);gl.drawArrays(gl.LINES,0,data.lines.length/STRIDE);}
@@ -39,7 +39,7 @@ export function createYardRenderer(canvas){
    gl.drawArrays(gl.TRIANGLES,0,data.liquid.length/STRIDE);
    gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);
   }
-  return {wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces};
+  return {wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,look:data.look};
  }
  return {draw,gl,kind:'webgl2'};
 }

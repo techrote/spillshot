@@ -15,7 +15,9 @@ const shot=(g,id)=>{
 const settle=g=>{for(let n=0;n<2400&&!canLaunch(g)&&!g.result;n++)stepRecovery(g,1/120);assert.ok(canLaunch(g)||g.result);};
 test('authored JSON and actual picker share stable ids; factories isolate source data',async()=>{
  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
- assert.deepEqual([...html.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),[...STAGES.map(s=>s.id),'practice']);
+ const picker=html.match(/<select id="level-picker">([\s\S]*?)<\/select>/)?.[1];
+ assert.ok(picker,"actual campaign picker exists");
+ assert.deepEqual([...picker.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),[...STAGES.map(s=>s.id),'practice']);
  for(const d of DRY_YARDS){assert.equal(validateYard(d),d);const g=createAuthoredYard(d),h=createAuthoredYard(d);g.pods[0].x=99;assert.notEqual(h.pods[0].x,99);assert.notEqual(d.cargo[0].x,99);}
 });
 test('validation rejects bad bounds, geometry, duplicate ids, missing links and unsupported cargo',()=>{

@@ -13,7 +13,7 @@ const $=s=>document.querySelector(s);
 const camera=createCamera(), touches=new Map();let orbit=null,pinch=null,renderer=null;
 let glCanvas=null,initialized=false;
 const requestedRender=new URLSearchParams(location.search).get('render');
-const options={optics:true,outlines:true,impacts:true,translucent:true};
+const options={optics:true,outlines:true,impacts:true,translucent:true,shadows:true,look:"workshop"};
 function freshRenderCanvas(){
  const c=document.createElement?.('canvas');if(c){c.className='yard-3d';c.setAttribute('aria-hidden','true');}return c;
 }
@@ -54,7 +54,8 @@ if(requestedRender!=='canvas'&&document.createElement){
 }
 present();
 $('#home-camera').onclick=()=>camera.home();
-for(const key of Object.keys(options))$('#fx-'+key).addEventListener('change',e=>{options[key]=e.target.checked;});
+for(const key of Object.keys(options).filter(key=>key!=='look'))$('#fx-'+key).addEventListener('change',e=>{options[key]=e.target.checked;});
+$('#fx-look').addEventListener('change',e=>{options.look=e.target.value;});
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
 const mode=new URLSearchParams(location.search).get('mode');
 const tower=mode==='tower',practice=mode==='practice'||tower,sluice=mode==='sluice';

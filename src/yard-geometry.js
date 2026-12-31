@@ -1,7 +1,9 @@
 // Original shared mesh assembly for the WebGPU and WebGL2 tabletop renderers.
 // All positions and effect witnesses come from the authoritative snapshot.
+import {resolveLook,faceNormal,shadeFace,shadowPolygon} from "./yard-look.js";
 const faces=[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]];
 const shades=[.48,1,.72,.56,.83,.66];
+const functional=new Set(['amber','teal','recovered','launcher','joint','brittle']);
 const edgePairs=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
 const rgb=(s,scale=1)=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255*scale);
 const append=(arr,v,c,water=0)=>arr.push(v.x,v.y,v.z,...c,water);
@@ -9,13 +11,15 @@ export const STRIDE=7;
 function corners(b){if(b.corners)return b.corners;const a=b.min,z=b.max;
  return [{x:a.x,y:a.y,z:a.z},{x:z.x,y:a.y,z:a.z},{x:z.x,y:a.y,z:z.z},{x:a.x,y:a.y,z:z.z},{x:a.x,y:z.y,z:a.z},{x:z.x,y:z.y,z:a.z},{x:z.x,y:z.y,z:z.z},{x:a.x,y:z.y,z:z.z}];
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true}={}){
- const solids=[],liquid=[],lines=[];let wetFaces=0,pulses=0,waterFaces=0;
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false}={}){
+ const solids=[],liquid=[],lines=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0;
+ const lighting=resolveLook(look);
  for(const b of scene.solids){
   const v=corners(b),wet=b.material==='water';
   const dest=wet&&translucent?liquid:solids;
   faces.forEach((f,i)=>{
-   const color=rgb(b.color,shades[i]);
+   const color=lighting?shadeFace(rgb(b.color),faceNormal(f.map(j=>v[j])),lighting,functional.has(b.material)):rgb(b.color,shades[i]);
+   if(lighting)litFaces++;
    // Only the surface of a live fill cell can receive wave-band shading.
    const water=wet&&i===1&&optics?1:0;
    wetFaces+=water;
@@ -24,6 +28,22 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
   });
   // Top seams of adjacent liquid cells would form an artificial wire grid.
   if(outlines&&!wet)for(const [a,z] of edgePairs){const edge=rgb(b.color,.36);append(lines,v[a],edge);append(lines,v[z],edge);}
+ }
+ // Near-contact silhouettes are clipped to real solid receiver slabs.
+ if(lighting&&shadows){
+  const receivers=scene.solids.filter(b=>['floor','trench'].includes(b.material)&&b.min&&b.max);
+  const casters=scene.solids.filter(b=>!['base','floor','trench','water'].includes(b.material)&&b.id!=='predicted-impact');
+  for(const b of casters){
+   const v=corners(b);
+   for(const r of receivers){
+    const poly=shadowPolygon(v,r,lighting);if(poly.length<3)continue;
+    const top=shadeFace(rgb(r.color),[0,1,0],lighting);
+    // Fixed opaque tint means overlapping silhouettes do not compound-darken.
+    const color=top.map((c,i)=>c*(1-lighting.shadowStrength+lighting.shadow[i]*lighting.shadowStrength));
+    for(let i=1;i+1<poly.length;i++)for(const v of [poly[0],poly[i],poly[i+1]])append(solids,v,color);
+    shadowPolygons++;
+   }
+  }
  }
  for(const l of scene.lines)for(let i=1;i<l.points.length;i++){append(lines,l.points[i-1],rgb(l.color));append(lines,l.points[i],rgb(l.color));}
  if(impacts)for(const {point,age} of (scene.effects??[]).slice(-12)){
@@ -36,5 +56,5 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    append(lines,p(i*Math.PI/10),color);append(lines,p((i+1)*Math.PI/10),color);
   }
  }
- return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),wetFaces,pulses,waterFaces};
+ return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),wetFaces,pulses,waterFaces,litFaces,shadowPolygons,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }

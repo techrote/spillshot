@@ -132,14 +132,20 @@ fallback. The viewport identifies the backend really in use. Append
 to choose a fallback explicitly. Drag background to orbit, wheel/pinch to
 zoom, Shift/right drag to lift the pivot, or use Home camera. While aiming,
 the view is held; a second finger cancels the armed shot safely. In 3D the
-appearance panel toggles wet surface glints, stencil-guarded translucent water,
-structural seams and impact pulses independently of gameplay. Water compositing
+appearance panel selects Workshop daylight, Amber foundry, Wet cyan exhibit
+or Classic flat. The first three shade actual world-space face normals, with
+projected near-contact shadows on receiving terrain slabs. Semantic cargo and
+launcher hues remain identifiable in all looks. The independent shadow, wet
+glints, stencil-guarded translucent water, structural seam and impact pulse
+switches never change gameplay. Classic flat retains the earlier palette and
+has no projected-shadow layer. Water compositing
 uses the nearest visible live-filled shell over opaque depth, preserving the
 untinted silhouettes of objects closer than the water and revealing tinted
 geometry behind it. Uncheck translucent water for the cheaper opaque mesh.
 
 `npm run test:render` uses Chromium for a focused real-browser renderer
-witness; pass `CHROME_BIN` for an existing browser and `REQUIRE_WEBGPU=1`
+witness; `npm run test:looks` checks the new look controls and real framebuffer
+shadow pixels. Pass `CHROME_BIN` for an existing browser and `REQUIRE_WEBGPU=1`
 to require actual WebGPU instead of accepting fallback. Software WebGPU
 qualification is not a native GPU performance measurement. The current
 water look is a cel-shaded, depth-aware translucent mesh surface, not the
