@@ -1,6 +1,6 @@
 # Data-authored dry yards
 
-`src/yard-data.js` contains three compact data-only dry-stage definitions.
+`src/yard-data.js` contains four compact data-only dry-stage definitions.
 Copy one, change its stable ID, display name, description, help, and toy
 geometry; the campaign registry wraps it in a fresh factory. Add an option
 with the matching ID/name in the static HTML picker (its exact order is
@@ -21,7 +21,7 @@ own existing authored geometry.
   support ("ground", "deck" or "solid"). The validator checks initial
   contact and refuses incompatible support/height. Actual collection
   requires complete trench containment, settled speed and dwell.
-- `hints`: exactly two distinct solid or cargo IDs; optional `aimHints` maps
+- `hints`: two or three distinct solid or cargo IDs; optional `aimHints` maps
   either to [target x, target z, normalized power, elevation degrees].
   These are only suggested launches. The real collision trace must hit
   the intended ID first; an edited scene that occludes the seed falls
@@ -33,7 +33,9 @@ is winnable, detect every possible solid overlap, or allow arbitrary
 launchers, fluid worlds and custom objectives. Authoring is source editing,
 not a new interactive editor. Use `node --test test/yard-data.test.js`,
 then test new positive and matched negative shot paths and the actual
-browser picker/retry. The three authored examples use unchanged scoring,
+browser picker/retry. The four authored examples use unchanged scoring,
 three-shot budget, physics substeps and real first-contact ballistics.
 
 Baffle Run uses two hits against one actual 2-HP screen and a subsequent real cargo nudge. Removing the screen does not move cargo, and a low approach hits the surviving screen until it fractures. A cargo hint identifies the pod, not a scripted movement.
+
+Cascade Cradle uses a real intermediate support contact: removing the high shelf does not itself recover Amber, which settles on the lower cradle. The lower shelf may also be removed first while the upper one still supports the pod. The third optional hint is only shown for stages with three validated targets; it uses the same swept ballistic path.

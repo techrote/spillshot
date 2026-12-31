@@ -62,3 +62,26 @@ test('Baffle Run needs two actual screen impacts before an ordinary ground-level
  for(let i=0;i<2;i++){assert.ok(beginRecoveryShot(negative));resolveRecoveryShot(negative,null,{x:0,y:0,z:0});stepRecovery(negative,1/120);}
  assert.equal(negative.result.kind,'failed');assert.equal(negative.result.recovered,0);assert.equal(negative.world.parts.get('baffle-screen').hp,1);
 });
+
+test('Cascade Cradle physically catches the first drop, requires the second shelf to recover, then independent apron transfer',()=>{
+ const d=DRY_YARDS[3],g=createAuthoredYard(d),initial=recoverySummary(g);
+ for(let n=0;n<240;n++)stepRecovery(g,1/120);assert.deepEqual(recoverySummary(g),initial);
+ shot(g,'cradle-upper');assert.equal(g.pods[0].support,null);assert.equal(g.pods[0].y,initial.pods[0].y);assert.equal(canLaunch(g),false);settle(g);
+ assert.equal(g.world.parts.get('cradle-upper').broken,true);assert.equal(g.world.parts.get('cradle-lower').broken,false);
+ assert.equal(g.pods[0].support,'solid');assert.equal(g.pods[0].y,.96+POD_RADIUS);assert.equal(g.pods[0].status,'available');assert.equal(g.pods[0].dwell,0);
+ assert.deepEqual(g.pods[1],initial.pods[1]);
+ // Intermediary contact is real, not a delayed scripted release.
+ for(let n=0;n<240;n++)stepRecovery(g,1/120);
+ assert.equal(g.pods[0].y,.96+POD_RADIUS);assert.equal(g.result,null);
+ shot(g,'cradle-lower');settle(g);assert.equal(g.pods[0].status,'recovered');assert.equal(g.pods[0].y,d.trench.floor+POD_RADIUS);
+ assert.deepEqual(g.pods[1],initial.pods[1]);shot(g,'cradle-teal');settle(g);
+ assert.equal(g.result.kind,'success');assert.equal(g.result.score,200);assert.equal(g.result.shots,3);
+ assert.deepEqual(g.events.filter(e=>e.type==='nudge').map(e=>e.id),['cradle-teal']);
+ // Alternate order must keep the high pod supported until the top shelf is actually removed.
+ const reverse=createAuthoredYard(d);shot(reverse,'cradle-lower');settle(reverse);
+ assert.deepEqual(reverse.pods,initial.pods);shot(reverse,'cradle-upper');settle(reverse);assert.equal(reverse.pods[0].status,'recovered');
+ shot(reverse,'cradle-teal');settle(reverse);assert.equal(reverse.result.score,200);
+ const failed=createAuthoredYard(d);shot(failed,'cradle-upper');settle(failed);shot(failed,'cradle-teal');settle(failed);
+ assert.ok(beginRecoveryShot(failed));resolveRecoveryShot(failed,null,{x:0,y:0,z:0});stepRecovery(failed,1/120);
+ assert.equal(failed.result.kind,'failed');assert.equal(failed.result.recovered,1);assert.equal(failed.pods[0].support,'solid');assert.equal(failed.world.parts.get('cradle-lower').broken,false);
+});

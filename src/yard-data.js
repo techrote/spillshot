@@ -31,7 +31,13 @@ export const DRY_YARDS=Object.freeze([
  box('baffle-west','West guide','steel',4,[-2.2,0,-2.85],[-1.85,.85,2.45]),box('baffle-east','East guide','steel',4,[1.85,0,-2.85],[2.2,.85,2.45]),
  box('baffle-back','End stop','steel',4,[-2.2,0,-3.2],[2.2,1.15,-2.85])],
  cargo:[cargo('baffle-amber','Amber',0,POD_RADIUS,1.5,'ground')],
- hints:['baffle-screen','baffle-amber'],aimHints:{'baffle-screen':[0,2.42,.18,15],'baffle-amber':[0,1.72,.18,15]}}
+ hints:['baffle-screen','baffle-amber'],aimHints:{'baffle-screen':[0,2.42,.18,15],'baffle-amber':[0,1.72,.18,15]}},
+ {id:'cascade-cradle',name:'07 · Cascade Cradle',title:'THE CASCADE CRADLE',brief:'Release suspended cargo through two levels of catch shelves and retrieve the second pod from the apron.',help:'The top orange shelf drops Amber onto a lower orange cradle, not straight to the basin. Break either shelf first; both must be gone for vertical recovery. Nudge Teal off the apron.',
+ trench:{x0:-3.1,x1:3.1,z0:-2.4,z1:.90,floor:-.8},deck:null,hinge:null,locks:[],
+ solids:[box('cradle-upper','Upper shelf','brittle',1,[-2.1,2.15,-1.5],[-.7,2.4,.20]),box('cradle-lower','Lower cradle','brittle',1,[-2.22,.68,-1.65],[-.58,.96,.45]),
+ box('cradle-column','Tower post','steel',4,[-3.65,0,-1.8],[-3.25,3.4,.65]),box('cradle-header','Tower cross member','steel',4,[-3.65,3.4,-1.8],[-.58,3.65,.65]),box('cradle-east','Apron guard','steel',4,[3.3,0,-2.5],[3.62,1.0,2.3])],
+ cargo:[cargo('cradle-amber','Amber',-1.4,2.4+POD_RADIUS,-.55,'solid'),cargo('cradle-teal','Teal',1.35,POD_RADIUS,1.53,'ground')],
+ hints:['cradle-upper','cradle-lower','cradle-teal'],aimHints:{'cradle-upper':[-1.4,.2,.94,15],'cradle-lower':[-1.4,.45,.38,15],'cradle-teal':[1.35,1.75,.18,15]}}
 
 ]);
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
@@ -58,7 +64,7 @@ export function validateYard(d){
   if(p.support==='ground'&&(Math.abs(p.y-POD_RADIUS)>1e-6||(p.x>=t.x0&&p.x<=t.x1&&p.z>=t.z0&&p.z<=t.z1)))err('invalid ground cargo');
   ids.add(p.id);
  }
- if(d.hints.length!==2||new Set(d.hints).size!==2||!d.hints.every(id=>d.solids.some(b=>b.id===id)||d.cargo.some(p=>p.id===id)))err('invalid hints');
+ if(![2,3].includes(d.hints.length)||new Set(d.hints).size!==d.hints.length||!d.hints.every(id=>d.solids.some(b=>b.id===id)||d.cargo.some(p=>p.id===id)))err('invalid hints');
  if(d.aimHints&&(!Object.entries(d.aimHints).every(([id,a])=>d.hints.includes(id)&&Array.isArray(a)&&a.length===4&&a.every(finite)&&inBoard(a[0],a[1])&&a[2]>=.12&&a[2]<=1&&a[3]>=15&&a[3]<=75)))err('invalid aim hint');
  return d;
 }

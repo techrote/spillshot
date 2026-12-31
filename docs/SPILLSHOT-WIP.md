@@ -151,3 +151,19 @@ Node. Next: a sixth yard with a genuinely different physical interaction
 rather than another lock or water fixture, possibly movable physical
 counterweight/contact transfer; validate actual causal behavior before
 expanding the roster.
+
+## 2026-12-31 08:16 — Cascade Cradle (seventh yard)
+
+Base eb5c4781fff8f43e21f48e61947a0ef204b7cfcc.
+A stacked-shelf stage distinguishes actual intermediate support from a
+triggered pickup. Upper shelf fracture frees Amber at its original place;
+gravity drops it 1.44 game units onto an intact lower cradle, where it
+rests indefinitely with no collection/dwell. Removing the remaining shelf
+drops it into the basin. Teal stays at its independent apron until a real
+nudge recovers it. Both shelf orders work, three-shot score 200; the
+partially complete control with an intact lower cradle recovers 1/2 and
+fails after its third shot. No new rigid-body machinery or injected forces.
+Optional third hint uses existing exact swept first-contact validation and
+is only visible for stages with three targets. Existing two-hint yards
+retain their controls. Campaign progression and reset are independently
+covered. No donor or prior #7 changes.
