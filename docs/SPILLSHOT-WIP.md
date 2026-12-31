@@ -182,3 +182,34 @@ one-dent negative control fails 1/2. All eight yards now have a compact
 local summary and expandable personal records; the final yard links to
 the first uncleared yard or offers replay when all eight are cleared.
 Previous yard layouts, donor and PR #7 remain unchanged.
+
+## 2026-12-31 10:16 — terminal verdict and manual aim polish
+
+Base 18dfc552dcad3039d68a34ac6833fb961d86913c. Hosted PR run
+52939031617 failed at the third Salvage miss's result assertion; push run
+52939025756 and the preceding DevRig acceptance passed. The browser frame
+steps recovery before resolving the projectile. Immediately after the final
+miss it can publish all three shots expended with no flight or moving cargo
+before the next recovery step computes its terminal verdict. The corrected
+observer keeps all three real pointer misses, waits at most five seconds for
+either terminal verdict, and asserts failure, zero score/recovered/remaining,
+visible Retry and successful reset. This deliberately preserves the negative
+control and game timing; the correction is to the acceptance check only.
+
+Initial, ordinary idle and authored campaign aiming guidance now explicitly
+says to pull back from the launcher opposite the intended shot, instead of
+dragging to a target. The final Split Chute stage uses a fixed normalized
+pullback touch gesture (60-degree elevation, no hint button or runtime aim
+search) to fracture the visible lock. The actual first-solid preview, live
+fracture and Amber catch are asserted before the two stop impacts. No physics,
+stage geometry, scoring, campaign count, donor or PR #7 change.
+
+Validation: Cloud native Node 68/68; all seven 144-tick donor JS/WASM
+comparisons passed, 11,858,775 units each. DevRig installed Chrome headless
+CDP browser acceptance exited 0, with all original player-input controls,
+three-miss result + Retry and full eight-yard campaign passed, including
+the new manual-touch lock strike and terminal campaign replay link. No page
+exceptions; candidate's three source Git blob hashes verified after normal
+Windows CRLF checkout conversion. This is actual browser integration with
+simulated touch input, not human touch or native touchscreen evidence.
+Hosted checks must run at the new published head; no claim yet.

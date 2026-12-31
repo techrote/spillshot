@@ -279,7 +279,13 @@ try{
   await end(scene.x-50,scene.y-70);
   await eventually(async()=>{const g=await cargoState();return g.shots===i+1&&!g.inFlight&&!g.moving?g:null},'miss '+(i+1),12000);
  }
- salvage=await cargoState();assert.equal(salvage.result?.kind,'failed');assert.equal(salvage.result?.score,0);assert.equal(salvage.remaining,0);
+ // The last projectile may resolve after this frame's recovery step. Wait for
+ // either terminal verdict, not merely an idle flight/movement snapshot.
+ salvage=await eventually(async()=>{const g=await cargoState();return g.result?g:null},'terminal salvage verdict after third miss',5000);
+ assert.equal(salvage.result.kind,'failed');assert.equal(salvage.result.score,0);assert.equal(salvage.remaining,0);
+ assert.equal(salvage.shots,3);assert.equal(salvage.recovered,0);
+ assert.match(await evaluate('document.querySelector("#result").textContent'),/Recovery failed.*0 points.*Retry/);
+ assert.equal(await evaluate('!document.querySelector("#result").hidden&&!document.querySelector("#reset").hidden&&!document.querySelector("#reset").disabled'),true,'terminal failure and retry are visible');
  await writeFile('artifacts/salvage-failed.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
  await evaluate('document.querySelector("#reset").click()');
  await eventually(async()=>{const g=await cargoState();return g.remaining===3&&g.recovered===0&&!g.result?g:null},'failed retry');
@@ -412,8 +418,19 @@ try{
  await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&JSON.parse(document.querySelector("#yard").dataset.campaign).active==="split-chute"'),'Split Chute ready');
  const chuteStart=await cargoState();
  await writeFile('artifacts/split-chute-start.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
- await evaluate('document.querySelector("#demo-direct").click()');
- await eventually(async()=>{const g=await cargoState();return g.shots===1&&!g.moving&&!g.inFlight?g:null},'chute catches Amber',12000);
+ // Manual touch gesture, with no helper or findRecoveryShot call. At 60°
+ // this visible lock is reached by pulling back-left, about 9.6% of the
+ // board height. The authored lane and the actual first-solid label agree.
+ await evaluate('document.querySelector("#yard").scrollIntoView({block:"center"})');
+ scene=await getScene();
+ await evaluate('const s=document.querySelector("#loft");s.value="60";s.dispatchEvent(new Event("input"))');
+ const touchX=scene.x-scene.height*.09171,touchY=scene.y+scene.height*.02905;
+ await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:scene.x,y:scene.y,id:8}]});
+ await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:touchX,y:touchY,id:8}]});
+ assert.equal((await state()).target,'Chute lock','manual terminal-yard touch preview');
+ await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await eventually(async()=>{const g=await cargoState();return g.shots===1&&!g.moving&&!g.inFlight?g:null},'manual touch releases chute and catches Amber',12000);
+ assert.equal(await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure).parts["chute-lock"].broken'),true);
  let chute=await cargoState();assert.equal(chute.recovered,1);assert.equal(chute.pods[0].support,'deck');assert.ok(Math.abs(chute.pods[0].z-1.52)<1e-6);
  const caught=chute.pods[0];
  await writeFile('artifacts/split-chute-caught.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));

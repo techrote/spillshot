@@ -149,7 +149,7 @@ function setupPreview(){
  if(!flight&&!(recovery?.result)&&!towerOutcome){
    const hit=preview.impact;
    $('#target').textContent=hit?.label??'No impact';
-   $('#status').textContent=pointer?.armed?'Release to fire · '+(hit?.id??'miss'):pointer?'Pull back to arm':'Drag from the launcher to aim; release to fire.';
+   $('#status').textContent=pointer?.armed?'Release to fire · '+(hit?.id??'miss'):pointer?'Pull back to arm':'Pull back from the launcher, opposite the shot; release to fire.';
  }
 }
 function paint(){
@@ -270,7 +270,7 @@ if(sluice){
 }
 if(custom){
  document.title='Spillshot · '+custom.name;$('#mode-title').textContent=custom.title;$('#mode-trial').textContent='Spillshot / Campaign '+custom.name.slice(0,2);
- $('#mode-intro').textContent=custom.brief;$('#salvage-help').textContent=custom.help+' Three shots. Retry (R) restores every object.';
+ $('#mode-intro').textContent=custom.brief;$('#salvage-help').textContent=custom.help+' Pull back from the launcher, opposite the shot. Three shots. Retry (R) restores every object.';
  for(const [i,id] of custom.hints.entries()){const part=world.parts.get(id),pod=recovery.pods.find(p=>p.id===id);const button=$(['#demo-direct','#demo-latch','#demo-extra'][i]);button.hidden=false;button.textContent=part?'Try: break '+part.label:'Try: nudge '+pod.label;}
 }
 if(practice){$('#mode-title').textContent='THE BREAKING YARD';$('#mode-trial').textContent='Spillshot / Trial 02';$('#mode-intro').textContent='Fracture brittle piers, punch holes in infill and watch unsupported spans fall.';}
