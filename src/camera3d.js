@@ -4,12 +4,32 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
 export const HOME=Object.freeze({theta:CAMERA.yaw,phi:Math.PI/2-CAMERA.elevation,radius:1,pivot:Object.freeze({x:0,y:1.1,z:0})});
 const copy=s=>({...s,pivot:{...s.pivot}});
+const bounded=p=>({x:clamp(p.x,-BOARD.width,BOARD.width),y:clamp(p.y,-3,8),z:clamp(p.z,-BOARD.depth,BOARD.depth)});
+const finite=(...v)=>v.every(Number.isFinite);
 export function createCamera(){
  let target=copy(HOME),display=copy(HOME),frozen=false;
  return {
   get target(){return copy(target);},get display(){return copy(display);},get frozen(){return frozen;},
   orbit(dx,dy){if(!frozen){target.theta-=dx*.009;target.phi=clamp(target.phi+dy*.009,.035,Math.PI-.035);}},
-  zoom(delta){if(!frozen)target.radius=clamp(target.radius*Math.exp(delta*.0017),.38,3.5);},
+  zoom(delta){if(!frozen&&finite(delta))target.radius=clamp(target.radius*Math.exp(delta*.0017),.38,3.5);},
+  // Translate the orbit pivot in its screen plane, keeping arbitrary depths
+  // aligned under orthographic projection. Never change yaw/tilt or gameplay.
+  pan(dx,dy,width,height){
+   if(frozen||!finite(dx,dy,width,height)||width<=0||height<=0)return;
+   const v=cameraView(target,width,height);
+   target.pivot=bounded(add(target.pivot,add(mul(v.right,-dx/v.scale),mul(v.up,dy/v.scale))));
+  },
+  zoomAt(delta,x,y,width,height){
+   if(frozen||!finite(delta,x,y,width,height)||width<=0||height<=0)return;
+   const old=target.radius,next=clamp(old*Math.exp(delta*.0017),.38,3.5);
+   if(next===old)return;
+   const v=cameraView(target,width,height),ratio=1-next/old;
+   // Pivot-plane point under the anchor retains its screen position when
+   // the camera orientation is unchanged. Both eased radius and pivot use
+   // the same factor, so even the transition stays anchored.
+   target.pivot=bounded(add(target.pivot,add(mul(v.right,(x-width/2)/v.scale*ratio),mul(v.up,(height*.55-y)/v.scale*ratio))));
+   target.radius=next;
+  },
   lift(dy){if(!frozen)target.pivot.y=clamp(target.pivot.y+dy*.025,-3,8);},
   focus(p){if(!frozen)target.pivot={...p};},
   home(){if(!frozen)target=copy(HOME);},

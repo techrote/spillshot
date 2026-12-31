@@ -13,7 +13,7 @@ npm run test:wasm
 npm run test:browser
 ```
 
-Open http://127.0.0.1:41877/. The landing page is the **fixed orthographic Salvage Yard**; add `?mode=practice` for the earlier aiming and structural practice. Pull back from the launcher and release to fire. Use the elevation control to clear foreground obstacles. The page links to the independently runnable **VoxelSand donor lab**, starting with the smaller Classic quarry and JS solver. Use **Breach the dam** and **Play** to see the actual reusable editing and water path. Drag to orbit. The lab camera remains perspective and does not share the fixed orthographic game camera.
+Open http://127.0.0.1:41877/. The landing page is the **orthographic 3D Salvage Yard** (fixed Canvas fallback); add `?mode=practice` for the earlier aiming and structural practice. Pull back from the launcher and release to fire. Use the elevation control to clear foreground obstacles. The page links to the independently runnable **VoxelSand donor lab**, starting with the smaller Classic quarry and JS solver. Use **Breach the dam** and **Play** to see the actual reusable editing and water path. Drag to orbit. The lab camera remains perspective and does not share the orbitable orthographic game camera.
 
 ## Starting points
 
@@ -129,8 +129,7 @@ The ordinary game entry prefers the actual **WebGPU** mesh renderer if the
 browser can initialize it, then **WebGL2**, then the labeled fixed **Canvas 2D**
 fallback. The viewport identifies the backend really in use. Append
 `?render=webgl` or `?render=canvas` (use `&render=...` when choosing a mode)
-to choose a fallback explicitly. Drag background to orbit, wheel/pinch to
-zoom, Shift/right drag to lift the pivot, or use Home camera. While aiming,
+to choose a fallback explicitly. Drag background to orbit, wheel to zoom at the pointer, Alt/middle drag to pan, Shift/right drag to lift the pivot, or use Home camera. A two-finger gesture pans with its midpoint and zooms around it. Navigation is bounded; Home restores the whole board. While aiming,
 the view is held; a second finger cancels the armed shot safely. In 3D the
 appearance panel selects Workshop daylight, Amber foundry, Wet cyan exhibit
 or Classic flat. The first three shade actual world-space face normals, with

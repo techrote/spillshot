@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCamera,cameraView,pickBox,HOME} from '../src/camera3d.js';
-import {project,groundFromScreen,LAUNCHER,aimAt,trace} from '../src/shot.js';
+import {BOARD,project,groundFromScreen,LAUNCHER,aimAt,trace} from '../src/shot.js';
 import {getColliders,createDestruction,findDemonstration} from '../src/destruction.js';
 import {sceneSnapshot} from '../src/scene3d.js';
 const near=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<tol,`${a} vs ${b}`);
@@ -33,4 +33,34 @@ test('four quadrant inverse aim preserves real first swept rear hit and depth-ba
  }
  const scene=sceneSnapshot({world,colliders});assert.equal(scene.version,1);
  assert.ok(scene.solids.find(b=>b.id==='rear'));scene.colliders[0].min.x=999;assert.notEqual(colliders[0].min.x,999);
+});
+test('screen-plane pan follows drag and anchored zoom retains the world point during easing',()=>{
+ const width=960,height=660;
+ for(const [dx,dy] of [[0,0],[190,80],[-180,400]]){
+  const c=createCamera();c.orbit(dx,dy);c.step(12);
+  const pose=c.display,v=cameraView(pose,width,height),point={x:1.2,y:.45,z:-.8},at=v.project(point);
+  c.pan(48,-26,width,height);
+  const panned=cameraView(c.target,width,height).project(point);
+  near(panned.x,at.x+48,1e-5);near(panned.y,at.y-26,1e-5);
+  near(c.target.theta,pose.theta);near(c.target.phi,pose.phi);near(c.target.radius,pose.radius);
+  c.step(12);
+  const anchor=cameraView(c.display,width,height).project(point);
+  c.zoomAt(-140,anchor.x,anchor.y,width,height);
+  for(let i=0;i<6;i++){
+   c.step(.05);const next=cameraView(c.display,width,height).project(point);
+   near(next.x,anchor.x,1e-5);near(next.y,anchor.y,1e-5);
+  }
+  assert.ok(c.display.radius<pose.radius);
+ }
+});
+test('camera navigation respects armed freeze, finite dimensions, bound and Home',()=>{
+ const c=createCamera();c.freeze();const p=c.display;
+ c.pan(50,50,960,660);c.zoomAt(-200,240,150,960,660);c.step(1);assert.deepEqual(c.display,p);
+ c.thaw();c.pan(10,10,0,660);c.zoomAt(NaN,200,200,960,660);c.zoomAt(-100,10,10,0,660);
+ assert.deepEqual(c.target,p);
+ c.pan(1e9,-1e9,960,660);assert.ok(Math.abs(c.target.pivot.x)<=BOARD.width&&Math.abs(c.target.pivot.z)<=BOARD.depth);
+ assert.ok(c.target.pivot.y>=-3&&c.target.pivot.y<=8);
+ c.zoomAt(-1e8,1,1,960,660);assert.equal(c.target.radius,.38);
+ const atLimit=c.target;c.zoomAt(-500,959,659,960,660);assert.deepEqual(c.target,atLimit);
+ c.home();c.step(12);near(c.display.radius,HOME.radius);near(c.display.pivot.x,HOME.pivot.x);near(c.display.pivot.y,HOME.pivot.y);near(c.display.pivot.z,HOME.pivot.z);
 });
