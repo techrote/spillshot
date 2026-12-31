@@ -1,7 +1,8 @@
 import {BOARD,LAUNCHER,GRAVITY,CAMERA,project,groundFromScreen,aimAt,trace,sampleTrace} from './shot.js';
 import {createDestruction,getColliders,STATIC_OBSTACLES,partBox,applyImpact,stepDestruction,summarize,findDemonstration,structureMoving} from './destruction.js';
 import {recoveryColliders,beginRecoveryShot,resolveRecoveryShot,stepRecovery,recoverySummary,recoveryMoving,canLaunch,findRecoveryShot,podBox,deckPoint,DECK,HINGE,LATCH,TRENCH} from './salvage.js';
-import {stepSluice,sluiceSummary,sluiceWater,findSluiceShot,SLUICE_DECK,SLUICE_TRENCH} from './sluice.js';
+import {stepSluice,sluiceSummary,sluiceWater,findSluiceShot,SLUICE_DECK,SLUICE_TRENCH,SIZE} from './sluice.js';
+import {chooseWetBackend,jsBackend} from './wet-backend.js';
 import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult,campaignSummary} from './campaign.js';
 import {createCamera,cameraView,pickBox} from './camera3d.js';
 import {sceneSnapshot} from './scene3d.js';
@@ -25,7 +26,9 @@ let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=n
 const mode=new URLSearchParams(location.search).get('mode');
 const tower=mode==='tower',practice=mode==='practice'||tower,sluice=mode==='sluice';
 const activeStage=stageFor(mode),custom=activeStage.definition;
-const newRecovery=()=>practice?null:activeStage.create();
+const wetBackend=sluice&&window.fetch?await chooseWetBackend(SIZE,{requested:new URLSearchParams(location.search).get('sim')??'auto'}):jsBackend;
+canvas.dataset.solver=sluice?wetBackend.name:'not applicable';
+const newRecovery=()=>practice?null:sluice?activeStage.create(wetBackend):activeStage.create();
 let towerShots=0,towerOutcome=null;
 let storage;try{storage=window.localStorage;}catch{}
 let records=readProgress(storage);
@@ -389,7 +392,7 @@ function updateRecoveryUI(){
   $('#'+id).disabled=!canFire()||(custom?(target?world.parts.has(target)?world.parts.get(target).broken:s.pods.find(p=>p.id===target).status!=='available':true):i===2?true:id==='demo-direct'?s.pods[0].status!=='available':sluice?s.fluid.open:!s.deck.latch);
  }
  if(sluice){
-  $('#fluid-status').textContent=(s.fluid.open?'Breached':'Sealed')+' · '+Math.round(s.fluid.total?s.fluid.escaped/s.fluid.total*100:0)+'% water outside cistern';
+  $('#fluid-status').textContent=wetBackend.name+' · '+(s.fluid.open?'Breached':'Sealed')+' · '+Math.round(s.fluid.total?s.fluid.escaped/s.fluid.total*100:0)+'% water outside cistern';
   $('#foot-status').textContent=s.fluid.contacts+' bonded footing contacts · '+s.fluid.eroded+' wetted clay · '+s.fluid.slumped+' shed grains';
  }
  canvas.dataset.recovery=JSON.stringify(s);
@@ -397,7 +400,9 @@ function updateRecoveryUI(){
 function frame(ms){
  const dt=Math.min(.05,Math.max(0,(ms-last)/1000));last=ms;now=ms/1000;camera.step(dt);
  const wasMoving=moving();
- if(sluice)stepSluice(recovery,dt);else if(recovery)stepRecovery(recovery,dt);else stepDestruction(world,dt);
+ if(sluice){try{stepSluice(recovery,dt);}catch(error){
+  canvas.dataset.solver='Stopped · '+wetBackend.name;$('#status').textContent='Fluid solver stopped safely: '+error.message+' · reload to retry.';return;
+ }}else if(recovery)stepRecovery(recovery,dt);else stepDestruction(world,dt);
  if(wasMoving&&!moving()){setupPreview();if(impact)$('#target').textContent=impact.label;$('#status').textContent=(impact?'Impact: '+impact.label+' · ':'')+'Structure settled. Ready for another shot.';}
  if(flight){
    flight.elapsed=Math.min(flight.path.flightTime,Math.max(0,now-flight.startedAt));

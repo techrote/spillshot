@@ -1,4 +1,6 @@
 import {W,H,D} from './sim.js';
+import {fluidShape,requireFluidState} from './fluid-state.js';
+const SHAPE=fluidShape([W,H,D]);
 const N=W*H*D,C=Math.ceil(W/16)*Math.ceil(H/16)*Math.ceil(D/16);
 const MASK=0xffffffn;
 export async function openVoxelWasm(source){
@@ -20,6 +22,7 @@ export async function openVoxelWasm(source){
     next:new Uint8Array(memory,begin+7*N+C,C)
   };
   function bind(w){
+    requireFluidState(w,SHAPE);
     for(const [name,view] of Object.entries(buffers)){
       if(w[name].length!==view.length)throw new Error('Quarry dimensions do not match Wasm');
       view.set(w[name]);w[name]=view;
@@ -27,6 +30,7 @@ export async function openVoxelWasm(source){
     return w;
   }
   function step(w,passes=3){
+    requireFluidState(w,SHAPE);
     const tick=w.tick+1;
     const m=e.vox_step(w.cells.byteOffset,N,w.water.byteOffset,N,w.seen.byteOffset,N,w.wet.byteOffset,N,
       w.awake.byteOffset,C,w.next.byteOffset,C,tick,w.seed,passes);

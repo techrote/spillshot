@@ -73,11 +73,11 @@ function impact(g,hit){
  g.events.push({type:'gate-breach',id:'sluice-gate',cells:removed});
  return {kind:'cistern breached'};
 }
-export function createSluice(){
+export function createSluice(backend=null){
  const g=createRecovery();
  // Preserve the same cargo rules and hinge mechanics but replace the dry
  // yard's geometry, including its obstacles, with this independent layout.
- g.world.parts.clear();g.fluid=buildFluid();g.open=false;g.waterWork=false;g.slumped=0;g.fluidTime=0;g.lastFluid={active:g.fluid.awake.length,moved:0,eroded:0};
+ g.world.parts.clear();g.fluid=buildFluid();g.fluidBackend=backend;g.open=false;g.waterWork=false;g.slumped=0;g.fluidTime=0;g.lastFluid={active:g.fluid.awake.length,moved:0,eroded:0};
  g.pods=[{id:'sluice-cargo',label:'Copper cargo',x:SLUICE_DECK.x+.55,y:SLUICE_DECK.height+POD_RADIUS,z:1.65,
   vx:0,vy:0,vz:0,support:'deck',status:'available',dwell:0}];
  g.layout={deck:SLUICE_DECK,trench:SLUICE_TRENCH,hinge,solids:g=>g.solids,impact,nudgeScale:.23};
@@ -88,7 +88,7 @@ export function stepSluice(g,dt){
  g.fluidTime+=Math.min(.05,Math.max(0,dt));
  while(g.fluidTime+1e-9>=1/30){
   g.fluidTime-=1/30;
-  g.lastFluid=stepFluid(g.fluid);
+  g.lastFluid=g.fluidBackend?g.fluidBackend.step(g.fluid):stepFluid(g.fluid);
   // Packed in the donor is normally static even in mid-air. For this authored
   // footing only, a broken vertical bond sheds its now-unrooted packed cells
   // into the existing grain solver. Keep erosion and slumping separate.

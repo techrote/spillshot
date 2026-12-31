@@ -1,0 +1,9 @@
+Package {
+    name: "voxel-dense-kernel"
+    version: "0.1.0"
+    src: "."
+    entry: "vox.dense.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["vox_*"] }
+}

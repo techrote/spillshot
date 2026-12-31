@@ -25,7 +25,7 @@ test('ordinary sluice entry initializes, fires actual hint shots, shows real res
   const tick=()=>{ms+=1000/60;frame(ms);};
   const until=fn=>{let i=0;while(!fn()&&i++<1500)tick();assert.ok(fn(),'UI reached state');};
   tick();const pristine=state();
-  assert.equal(canvas.dataset.ready,'true');assert.equal(pristine.fluid.escaped,0);
+  assert.equal(canvas.dataset.ready,'true');assert.equal(canvas.dataset.solver,'JavaScript reference');assert.match(nodes.get('fluid-status').textContent,/JavaScript reference/);assert.equal(pristine.fluid.escaped,0);
   assert.match(nodes.get('mode-title').textContent,/SLUICE/);assert.equal(nodes.get('fluid-panel').hidden,false);
   nodes.get('demo-latch').dispatch('click');assert.equal(state().shots,1);assert.equal(state().fluid.open,false);
   until(()=>state().result?.kind==='success');

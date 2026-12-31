@@ -1,18 +1,17 @@
 import {W,H,D,AIR,ROCK,SAND,WATER,PACKED,BED,SLATE,ORE,idx,CUTS,createTerrain} from './terrain.js';
+import {fluidShape} from './fluid-state.js';
 export {W,H,D,AIR,ROCK,SAND,WATER,PACKED,BED,SLATE,ORE,idx};
 const MAX=255;
 const stockDimensions=[W,H,D];
 const grid=w=>w.dimensions??stockDimensions;
 const offset=(w,x,y,z)=>x+grid(w)[0]*(y+grid(w)[1]*z);
-const chunkCount=([w,h,d])=>(w>>4)*(h>>4)*(d>>4);
 // Reuse the same donor stepping and editing law for authored miniature worlds.
 // Chunk dimensions stay aligned to preserve the existing active-chunk contract.
 export function newFluidGrid(dimensions,cells,water,seed=1027){
- if(!Array.isArray(dimensions)||dimensions.length!==3||dimensions.some(n=>!Number.isInteger(n)||n<16||n%16))throw Error('Fluid grid requires positive 16-aligned dimensions');
- const n=dimensions.reduce((a,b)=>a*b,1);
+ const shape=fluidShape(dimensions),n=shape.n;
  if(!(cells instanceof Uint8Array)||!(water instanceof Uint8Array)||cells.length!==n||water.length!==n)throw Error('Fluid grid plane mismatch');
- const C=chunkCount(dimensions);
- return {dimensions:[...dimensions],cells,water,seed,tick:0,eroded:0,
+ const C=shape.c;
+ return {dimensions:shape.dimensions,strides:shape.strides,cells,water,seed,tick:0,eroded:0,
   awake:new Uint8Array(C).fill(1),next:new Uint8Array(C),seen:new Uint32Array(n),wet:new Uint8Array(n)};
 }
 const d4=[[1,0],[-1,0],[0,1],[0,-1]];
