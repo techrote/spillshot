@@ -15,7 +15,7 @@ struct Out {
  out.clip=vec4<f32>(p.xy,(p.z+p.w)*0.5,p.w);
  out.rgb=color;out.world=pos;out.wet=wet;return out;
 }
-@fragment fn fragment(in:Out)->@location(0) vec4<f32>{
+fn fragmentColor(in:Out)->vec3<f32>{
  var shade=in.rgb;
  if(in.wet>0.5){
  let t=uniformData.clock;
@@ -24,7 +24,14 @@ struct Out {
  shade*=select(select(1.0,0.83,a< -0.45),1.18,a>0.55);
  if(a>0.88&&b>0.35){shade=mix(shade,vec3<f32>(0.66,0.97,0.89),0.62);}
  }
- return vec4<f32>(shade,1.0);
+ return shade;
+}
+@fragment fn fragment(in:Out)->@location(0) vec4<f32>{return vec4<f32>(fragmentColor(in),1.0);}
+@fragment fn waterFragment(in:Out)->@location(0) vec4<f32>{
+ // A nearest-shell translucent surface, not a raycast volume or true refraction.
+ // This restrained tint keeps cargo, seams and submerged solids legible.
+ let shade=fragmentColor(in);
+ return vec4<f32>(shade,0.55);
 }`;
 export async function createGpuYardRenderer(canvas,gpu,onLost){
  const adapter=await gpu.requestAdapter();
@@ -48,12 +55,28 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
     {shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'float32x3'},{shaderLocation:2,offset:24,format:'float32'}
    ]}]},
    fragment:{module:shader,entryPoint:'fragment',targets:[{format}]},primitive:{topology},
-   depthStencil:{format:'depth24plus',depthWriteEnabled:true,depthCompare:'less-equal',depthBias}
+   depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:true,depthCompare:'less-equal',depthBias}
   });
   const solidPipeline=await device.createRenderPipelineAsync(args('triangle-list',1));
   const linePipeline=await device.createRenderPipelineAsync(args('line-list',0));
+  const prepass=args('triangle-list',0);
+  prepass.fragment.targets[0].writeMask=0;
+  prepass.depthStencil.depthCompare='less';
+  prepass.depthStencil.stencilFront=prepass.depthStencil.stencilBack={compare:'always',passOp:'replace'};
+  const waterDepth=await device.createRenderPipelineAsync(prepass);
+  const blend=args('triangle-list',0);
+  blend.fragment.entryPoint='waterFragment';
+  blend.fragment.targets[0].blend={
+   color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha',operation:'add'},
+   alpha:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'}
+  };
+  blend.depthStencil.depthCompare='equal';blend.depthStencil.depthWriteEnabled=false;
+  // Consume the one-bit liquid witness so exactly coincident nearest
+  // triangles cannot apply the tint two or more times.
+  blend.depthStencil.stencilFront=blend.depthStencil.stencilBack={compare:'equal',passOp:'zero'};
+  const waterBlend=await device.createRenderPipelineAsync(blend);
   let depth=null,w=0,h=0,alive=true;
-  const slots=[{buffer:null,capacity:0},{buffer:null,capacity:0}];
+  const slots=Array.from({length:3},()=>({buffer:null,capacity:0}));
   function upload(data,i){
    if(!data.length)return null;
    const slot=slots[i];
@@ -64,17 +87,24 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
   device.addEventListener('uncapturederror',e=>{if(alive){alive=false;onLost?.(e.error.message);device.destroy();}});
   return {kind:'webgpu',draw(scene,view,seconds=0,options={}){
    if(!alive)throw Error('WebGPU device unavailable');
-   if(w!==canvas.width||h!==canvas.height){depth?.destroy();w=canvas.width;h=canvas.height;depth=device.createTexture({size:[w,h],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT});}
+   if(w!==canvas.width||h!==canvas.height){depth?.destroy();w=canvas.width;h=canvas.height;depth=device.createTexture({size:[w,h],format:'depth24plus-stencil8',usage:GPUTextureUsage.RENDER_ATTACHMENT});}
    const data=buildYardGeometry(scene,options),u=new Float32Array(24);
    u.set(view.matrix);u[16]=seconds;device.queue.writeBuffer(uniform,0,u);
-   const solids=upload(data.solids,0),lines=upload(data.lines,1);
+   const solids=upload(data.solids,0),lines=upload(data.lines,1),liquid=upload(data.liquid,2);
    const encoder=device.createCommandEncoder();
    const pass=encoder.beginRenderPass({colorAttachments:[{view:context.getCurrentTexture().createView(),clearValue:{r:.075,g:.12,b:.15,a:1},loadOp:'clear',storeOp:'store'}],
-    depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}});
+    depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store',stencilClearValue:0,stencilLoadOp:'clear',stencilStoreOp:'discard'}});
    pass.setBindGroup(0,group);
    if(solids){pass.setPipeline(solidPipeline);pass.setVertexBuffer(0,solids);pass.draw(data.solids.length/STRIDE);}
    if(lines){pass.setPipeline(linePipeline);pass.setVertexBuffer(0,lines);pass.draw(data.lines.length/STRIDE);}
-   pass.end();device.queue.submit([encoder.finish()]);return {wetFaces:data.wetFaces,pulses:data.pulses};
+   if(liquid){
+    // Opaque depth (including lines) is already present. Only a visible
+    // nearest liquid shell survives this prepass; no sorting or repeated
+    // darkening through internal cell faces. Color blends exactly once.
+    pass.setStencilReference(1);pass.setVertexBuffer(0,liquid);pass.setPipeline(waterDepth);pass.draw(data.liquid.length/STRIDE);
+    pass.setPipeline(waterBlend);pass.draw(data.liquid.length/STRIDE);
+   }
+   pass.end();device.queue.submit([encoder.finish()]);return {wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces};
   },dispose(){alive=false;depth?.destroy();for(const s of slots)s.buffer?.destroy();uniform.destroy();context.unconfigure();device.destroy();}};
  }catch(error){device.destroy();throw error;}
 }

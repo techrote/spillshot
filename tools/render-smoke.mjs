@@ -86,13 +86,18 @@ try{
  assert.ok(['webgpu','webgl2'].includes(first.kind));
  assert.ok(first.fx.wetFaces>0,'real filled surfaces receive glints');
  assert.equal(first.state.fluid.escaped,0);
+ assert.ok(first.fx.waterFaces>0,'actual fill enters translucent pass');
  await capture('render-wet-'+first.kind);
  await evaluate('document.querySelector("#render-options").open=true;document.querySelector("#fx-optics").click()');
  await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).wetFaces===0'),'optics toggle zero marked water faces');
  const after=await evaluate('JSON.parse(document.querySelector("#yard").dataset.recovery)');
  assert.deepEqual(after,first.state,'appearance toggles never mutate sealed physics');
  await capture('render-wet-optics-off-'+first.kind);
- await evaluate('document.querySelector("#fx-optics").click();document.querySelector("#home-camera").click()');
+ await evaluate('document.querySelector("#fx-translucent").click()');
+ await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).waterFaces===0'),'opaque mode skips translucent pass');
+ assert.deepEqual(await evaluate('JSON.parse(document.querySelector("#yard").dataset.recovery)'),first.state);
+ await capture('render-wet-opaque-'+first.kind);
+ await evaluate('document.querySelector("#fx-translucent").click();document.querySelector("#fx-optics").click();document.querySelector("#home-camera").click()');
  await evaluate('document.querySelector("#yard").scrollIntoView({block:"center"})');
  const a=await evaluate('(()=>{const c=document.querySelector("#yard"),r=c.getBoundingClientRect();return {theta:JSON.parse(c.dataset.camera).theta,x:r.left+r.width*.2,y:r.top+r.height*.2}})()');
  await begin(a.x,a.y);await move(a.x+100,a.y+12);await end(a.x+100,a.y+12);
@@ -138,6 +143,52 @@ try{
  await capture('render-dry-impact');
  await evaluate('document.querySelector("#render-options").open=true;document.querySelector("#fx-impacts").click()');
  await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).pulses===0'),'disable impact pulse');
+ // A controlled actual framebuffer witness: the same orange solid in
+ // front of water must remain untouched, while behind it takes one tint.
+ // Duplicate coincident liquid geometry must not darken or reapply color.
+ const pixelFixture=async(kind)=>{
+  await evaluate(`(async()=>{
+   const old=document.querySelector('#pixel-fixture');old?.remove();
+   const canvas=document.createElement('canvas');canvas.id='pixel-fixture';canvas.width=canvas.height=256;
+   canvas.style='position:fixed;left:0;top:0;width:256px;height:256px;aspect-ratio:auto;z-index:10000';
+   document.body.append(canvas);window.scrollTo(0,0);
+   const {createGpuYardRenderer}=await import('/src/webgpu-yard.js');
+   const {createYardRenderer}=await import('/src/webgl-yard.js');
+   window.pixelRenderer=${kind==='webgpu'?'await createGpuYardRenderer(canvas,navigator.gpu)':'createYardRenderer(canvas)'};
+   if(!window.pixelRenderer)throw Error('fixture renderer unavailable');
+   window.pixelRender=(mode)=>{
+    const box=(x,X,z,Z,material,color)=>({min:{x,y:-.7,z},max:{x:X,y:.7,z:Z},material,color});
+    const water=box(-.85,.85,-.25,.25,'water','#42a6af');
+    const front=box(-.55,-.15,-.65,-.45,'steel','#f29a46');
+    const behind=box(.15,.55,.40,.60,'steel','#f29a46');
+    const solids=[front,behind];
+    if(mode!=='dry')solids.push(water);
+    if(mode==='duplicate')solids.push({...water});
+    const matrix=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+    return window.pixelRenderer.draw({solids,lines:[]},{matrix},0,{optics:false,outlines:false,translucent:mode!=='opaque'});
+   };
+   return true;
+  })()`);
+  const sample=async(mode)=>{
+   const fx=await evaluate('window.pixelRender('+JSON.stringify(mode)+')');await sleep(180);
+   const png=(await call('Page.captureScreenshot',{format:'png',clip:{x:0,y:0,width:256,height:256,scale:1},captureBeyondViewport:false})).data;
+   const pixels=await evaluate(`(async()=>{const data=await (await fetch('data:image/png;base64,${png}')).blob();const im=await createImageBitmap(data);const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.drawImage(im,0,0);return [86,128,170].map(x=>Array.from(ctx.getImageData(x,112,1,1).data).slice(0,3))})()`);
+   return {fx,pixels};
+  };
+  const plain=await sample('dry'),wet=await sample('wet'),opaque=await sample('opaque'),duplicate=await sample('duplicate');
+  const delta=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));
+  assert.equal(wet.fx.waterFaces,6);assert.equal(plain.fx.waterFaces,0);assert.equal(opaque.fx.waterFaces,0);assert.equal(duplicate.fx.waterFaces,12);
+  assert.ok(delta(plain.pixels[0],wet.pixels[0])<=2,'front solid stays untinted');
+  assert.ok(delta(plain.pixels[2],wet.pixels[2])>20,'behind solid gets actual tint');
+  assert.ok(delta(opaque.pixels[2],opaque.pixels[1])<=2,'opaque water hides behind solid completely');
+  const expected=plain.pixels[2].map((v,i)=>Math.round(.45*v+.55*opaque.pixels[1][i]));
+  assert.ok(delta(expected,wet.pixels[2])<=3,'behind solid receives single expected alpha blend');
+  for(let i=0;i<3;i++)assert.ok(delta(wet.pixels[i],duplicate.pixels[i])<=2,'coincident water does not compound tint');
+  await evaluate('window.pixelRenderer.dispose?.();document.querySelector("#pixel-fixture").remove()');
+  console.log('PASS actual '+kind+' depth/stencil framebuffer: '+JSON.stringify({plain:plain.pixels,wet:wet.pixels,opaque:opaque.pixels,duplicate:duplicate.pixels}));
+ };
+ await pixelFixture('webgl2');
+ if(first.kind==='webgpu')await pixelFixture('webgpu');
  assert.deepEqual(exceptions,[]);console.log('PASS wet glint visual controls, actual orbit and gate outcome on '+first.kind+', explicit GL and Canvas fallback, adapter refusal; zero uncaught exceptions');
 }finally{
  ws?.close();browser?.kill();server?.kill();await sleep(500);await rm(root,{recursive:true,force:true});

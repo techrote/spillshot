@@ -9,16 +9,18 @@ export const STRIDE=7;
 function corners(b){if(b.corners)return b.corners;const a=b.min,z=b.max;
  return [{x:a.x,y:a.y,z:a.z},{x:z.x,y:a.y,z:a.z},{x:z.x,y:a.y,z:z.z},{x:a.x,y:a.y,z:z.z},{x:a.x,y:z.y,z:a.z},{x:z.x,y:z.y,z:a.z},{x:z.x,y:z.y,z:z.z},{x:a.x,y:z.y,z:z.z}];
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true}={}){
- const solids=[],lines=[];let wetFaces=0,pulses=0;
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true}={}){
+ const solids=[],liquid=[],lines=[];let wetFaces=0,pulses=0,waterFaces=0;
  for(const b of scene.solids){
   const v=corners(b),wet=b.material==='water';
+  const dest=wet&&translucent?liquid:solids;
   faces.forEach((f,i)=>{
    const color=rgb(b.color,shades[i]);
    // Only the surface of a live fill cell can receive wave-band shading.
    const water=wet&&i===1&&optics?1:0;
    wetFaces+=water;
-   for(const index of [0,1,2,0,2,3])append(solids,v[f[index]],color,water);
+   if(wet&&translucent)waterFaces++;
+   for(const index of [0,1,2,0,2,3])append(dest,v[f[index]],color,water);
   });
   // Top seams of adjacent liquid cells would form an artificial wire grid.
   if(outlines&&!wet)for(const [a,z] of edgePairs){const edge=rgb(b.color,.36);append(lines,v[a],edge);append(lines,v[z],edge);}
@@ -34,5 +36,5 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true}
    append(lines,p(i*Math.PI/10),color);append(lines,p((i+1)*Math.PI/10),color);
   }
  }
- return {solids:new Float32Array(solids),lines:new Float32Array(lines),wetFaces,pulses};
+ return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),wetFaces,pulses,waterFaces};
 }
