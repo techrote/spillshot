@@ -50,7 +50,7 @@ try{
  let serverText='';
  server.stdout.on('data',chunk=>{serverText+=String(chunk);});
  const url=await eventually(()=>serverText.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0],'test server ready');
- browser=launch(chrome,['--headless=new','--window-size=1280,900','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-allow-origins=*','--remote-debugging-port=0','--user-data-dir='+root,'about:blank']);
+ browser=launch(chrome,['--headless=new','--window-size=1280,900','--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--no-first-run','--no-default-browser-check','--remote-allow-origins=*','--remote-debugging-port=0','--user-data-dir='+root,'about:blank']);
  const portFile=join(root,'DevToolsActivePort');
  const port=Number((await eventually(async()=>existsSync(portFile)?(await readFile(portFile,'utf8')).split('\n')[0]:null,'Chrome DevTools port')).trim());
  const pages=await eventually(async()=>{const r=await fetch('http://127.0.0.1:'+port+'/json/list');return r.ok?await r.json():null;},'page endpoint');
@@ -186,6 +186,38 @@ try{
  await call('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
  s=await state();
  required(!s.status.includes('Shot launched')&&!s.status.includes('In flight'),'touch cancellation does not fire');
+ // Orbit-specific acceptance: use actual renderer and actual input, not a simulated camera.
+ required(await evaluate('document.querySelector("#yard").dataset.renderer==="webgl2"'),'real WebGL2 renderer selected');
+ await evaluate('document.querySelector("#reset").click()');
+ const original=await evaluate('JSON.parse(document.querySelector("#yard").dataset.camera)');
+ await begin(scene.x+scene.width*.30,scene.y-scene.height*.25);
+ await move(scene.x+scene.width*.30-110,scene.y-scene.height*.25+10);
+ await end(scene.x+scene.width*.30-110,scene.y-scene.height*.25+10);
+ await sleep(1300);
+ const rotated=await evaluate('JSON.parse(document.querySelector("#yard").dataset.camera)');
+ assert.ok(Math.abs(rotated.theta-original.theta)>.5,'background drag genuinely orbits');
+ const rotatedAim=await evaluate(`(async()=>{
+  const sh=await import('/src/shot.js'),cam=await import('/src/camera3d.js'),d=await import('/src/destruction.js');
+  const c=document.querySelector('#yard'),r=c.getBoundingClientRect(),v=cam.cameraView(JSON.parse(c.dataset.camera),c.width,c.height),s=d.findDemonstration(d.createDestruction(),'rear');
+  const a=v.project(sh.LAUNCHER),b=v.project({x:s.aim.x,y:sh.LAUNCHER.y,z:s.aim.z}),dx=(a.x-b.x)*r.width/c.width,dy=(a.y-b.y)*r.height/c.height,reach=s.power*r.height*.37,n=Math.hypot(dx,dy);
+  return {x:r.left+a.x*r.width/c.width,y:r.top+a.y*r.height/c.height,dx:dx/n*reach,dy:dy/n*reach,loft:Math.round(s.loft*180/Math.PI)};
+ })()`);
+ await evaluate(`const l=document.querySelector('#loft');l.value=${rotatedAim.loft};l.dispatchEvent(new Event('input'))`);
+ await begin(rotatedAim.x,rotatedAim.y);await move(rotatedAim.x+rotatedAim.dx,rotatedAim.y+rotatedAim.dy);
+ assert.equal((await state()).target,'Rear pier','off-home drag preview first hit');
+ await end(rotatedAim.x+rotatedAim.dx,rotatedAim.y+rotatedAim.dy);
+ await eventually(async()=>{const s=await state();return s.status.includes('Impact: Rear pier')?s:null},'off-home real rear impact',7000);
+ await writeFile('artifacts/orbit-rear.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#reset").click();document.querySelector("#home-camera").click()');await sleep(1600);scene=await getScene();
+ await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:scene.x,y:scene.y,id:1}]});
+ await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:scene.x-45,y:scene.y+65,id:1}]});
+ assert.match((await state()).status,/Release to fire/);
+ await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:scene.x-45,y:scene.y+65,id:1},{x:scene.x+80,y:scene.y-40,id:2}]});
+ await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:scene.x-70,y:scene.y+85,id:1},{x:scene.x+100,y:scene.y-70,id:2}]});
+ await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ assert.equal((await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)')).shots,0,'second finger cancels armed shot before pinch');
+ await evaluate('document.querySelector("#home-camera").click()');await sleep(1600);scene=await getScene();
+ console.log('PASS actual orbit rear first hit and zero-shot touch pinch cancellation');
  // Structural gameplay: the real projectile must punch one tile without disconnecting its bay.
  await evaluate('document.querySelector("#reset").click()');
  await evaluate('document.querySelector("#demo-panel").click()');
