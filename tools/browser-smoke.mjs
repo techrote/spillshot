@@ -325,6 +325,36 @@ try{
  await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&JSON.parse(document.querySelector("#yard").dataset.campaign).active==="salvage"'),'next yard selected');
  assert.equal(await evaluate('JSON.parse(document.querySelector("#yard").dataset.campaign).records.tower.score'),150);
  console.log('PASS campaign picker, structural result, next stage, persistent bests');
+ // New data-authored yards: the first lock must NOT release the deck.
+ await call('Page.navigate',{url:url+'/?mode=twin-lock'});
+ await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&JSON.parse(document.querySelector("#yard").dataset.campaign).active==="twin-lock"'),'Twin Lock ready');
+ const twinStart=await cargoState();assert.equal(twinStart.pods.length,2);
+ await evaluate('document.querySelector("#demo-direct").click()');
+ await eventually(async()=>{const g=await cargoState();return g.shots===1&&!g.inFlight&&!g.moving?g:null},'first lock broken');
+ let twin=await cargoState();assert.equal(twin.deck.latch,true);assert.equal(twin.deck.angle,0);assert.equal(twin.recovered,0);
+ let twinStructure=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
+ assert.equal(twinStructure.parts['lock-west'].broken,true);assert.equal(twinStructure.parts['lock-east'].broken,false);
+ await evaluate('document.querySelector("#demo-latch").click()');
+ await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'dual-lock gravity recovery',15000);
+ twin=await cargoState();assert.equal(twin.result.score,225);assert.equal(twin.events.some(e=>e.type==='nudge'),false);
+ await writeFile('artifacts/twin-lock-success.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#next-stage").click()');
+ await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&JSON.parse(document.querySelector("#yard").dataset.campaign).active==="drop-gantry"'),'Drop Gantry selected');
+ const gantryStart=await cargoState();
+ await writeFile('artifacts/drop-gantry-start.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#demo-direct").click()');
+ await eventually(async()=>{const g=await cargoState();return g.recovered===1&&!g.moving?g:null},'west shelf gravity recovery',12000);
+ let gantry=await cargoState();assert.equal(gantry.pods[1].y,gantryStart.pods[1].y);
+ await evaluate('document.querySelector("#demo-latch").click()');
+ await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'east shelf gravity recovery',12000);
+ gantry=await cargoState();assert.equal(gantry.result.score,225);assert.equal(gantry.events.some(e=>e.type==='nudge'),false);
+ assert.equal(await evaluate('document.querySelector("#next-stage").hidden'),true);
+ const expanded=await evaluate('JSON.parse(document.querySelector("#yard").dataset.campaign)');
+ assert.equal(expanded.records['twin-lock'].score,225);assert.equal(expanded.records['drop-gantry'].score,225);
+ await evaluate('document.querySelector("#reset").click()');
+ await eventually(async()=>{const g=await cargoState();return g.remaining===3&&g.recovered===0&&!g.result?g:null},'Gantry retry');
+ assert.deepEqual(await cargoState(),gantryStart);
+ console.log('PASS paired lock fracture gate, actual independent gravity drops, next stage, retry and campaign records');
  required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
  console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
 }finally{

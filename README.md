@@ -73,20 +73,23 @@ the same score and retry controls, and exact authored reset. The dry yard and
 `?mode=practice` remain available. The small grid uses the original JS donor
 transport and edits rather than a giant second quarry or a timed event.
 
-### Early three-yard campaign (issue #5)
+### Five-yard campaign (issue #5)
 Choose a yard with the selector above the canvas: **Breaking Yard** (separate
 three-shot structural contract), **Salvage Yard** (the retained default),
-**Sluice Yard** (the retained wet contract), or the unlimited structural
+**Sluice Yard** (the retained wet contract), **Twin Lock** (two breakable locks
+on a shared deck), **Drop Gantry** (two independent gravity drops), or the unlimited structural
 practice sandbox. Every yard is selectable immediately. A successful
 contract enables the next yard; your best score and shot count stay on this
 browser, including across retries and reloads. Practice and failed attempts
 do not award progression. If browser storage is unavailable, the game still
 runs and tracks bests in memory for that page.
 
-Stage registration is in `src/campaign.js`: add a stable unique ID, display
-name, brief and a factory returning an isolated authored world or recovery
-state. The current geometry and material definitions remain in
-`src/destruction.js`, `src/salvage.js` and `src/sluice.js`. A genuinely
+Stage registration is in `src/campaign.js`. Two new dry stages share the
+validated data-only definitions and factory in `src/yard-data.js`; they have
+independent editable boxes, cargo and trench geometry, an optional hinge/
+deck, finite health, lock references, and at most two cargo pods. Existing
+geometry remains in `src/destruction.js`, `src/salvage.js` and `src/sluice.js`.
+See [dry yard authoring](docs/YARD-AUTHORING.md). A genuinely
 different solver/launcher requires an explicit game adapter; the registry
 does not yet support arbitrary geometry, launcher locations or objectives.
 Add matching selector entry and objective handling, simulated positive and

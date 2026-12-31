@@ -1,0 +1,37 @@
+# Data-authored dry yards
+
+`src/yard-data.js` contains two compact data-only dry-stage definitions.
+Copy one, change its stable ID, display name, description, help, and toy
+geometry; the campaign registry wraps it in a fresh factory. Add an option
+with the matching ID/name in the static HTML picker (its exact order is
+regression-checked). The first three campaign examples still have their
+own existing authored geometry.
+
+- `trench`: x0/x1, z0/z1, negative floor (within the existing board and
+  1-unit floor slab); dimensions must contain a cargo cube.
+- `deck`: null or x, halfWidth, hingeZ, height, length, maxAngle in radians.
+  Positive tilt lowers the front end. Supply a fixed hinge box and at least
+  one actual breakable lock (hp 1) if the deck is present; no hinge or locks
+  if it is absent. The deck is a bounded gravity hinge, not a general solid.
+- `solids`: identifiable AABB game objects with finite min/max, material,
+  positive integer hp and display labels. They are individually fixed in
+  place until fractured; the authored dry factory does **not** supply a
+  new rigid-body solver or arbitrary support graph.
+- `cargo`: one or two uniquely identified cubes, start x/y/z, label and
+  support ("ground", "deck" or "solid"). The validator checks initial
+  contact and refuses incompatible support/height. Actual collection
+  requires complete trench containment, settled speed and dwell.
+- `hints`: exactly two distinct solid IDs; optional `aimHints` maps
+  either to [target x, target z, normalized power, elevation degrees].
+  These are only suggested launches. The real collision trace must hit
+  the intended ID first; an edited scene that occludes the seed falls
+  back to ordinary search. There is no direct trigger or guaranteed hit.
+
+The validator rejects missing/duplicate references, malformed geometry,
+invalid bounds and unsupported starts. It does not certify every scene
+is winnable, detect every possible solid overlap, or allow arbitrary
+launchers, fluid worlds and custom objectives. Authoring is source editing,
+not a new interactive editor. Use `node --test test/yard-data.test.js`,
+then test new positive and matched negative shot paths and the actual
+browser picker/retry. The two authored examples use unchanged scoring,
+three-shot budget, physics substeps and real first-contact ballistics.

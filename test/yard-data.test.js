@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {DRY_YARDS,validateYard,createAuthoredYard} from '../src/yard-data.js';
+import {STAGES} from '../src/campaign.js';
+import {GRAVITY,aimAt,trace} from '../src/shot.js';
+import {findRecoveryShot,beginRecoveryShot,resolveRecoveryShot,stepRecovery,recoverySummary,recoveryColliders,canLaunch,POD_RADIUS} from '../src/salvage.js';
+const shot=(g,id)=>{
+ const s=findRecoveryShot(g,id);assert.ok(s);
+ const p=trace(aimAt(s.aim,s.power,s.loft).velocity,{obstacles:recoveryColliders(g),ground:false});
+ assert.equal(p.impact.id,id);assert.ok(beginRecoveryShot(g));
+ resolveRecoveryShot(g,p.impact,{...s.velocity,y:s.velocity.y-GRAVITY*p.flightTime});
+ return p;
+};
+const settle=g=>{for(let n=0;n<2400&&!canLaunch(g)&&!g.result;n++)stepRecovery(g,1/120);assert.ok(canLaunch(g)||g.result);};
+test('authored JSON and actual picker share stable ids; factories isolate source data',async()=>{
+ const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ assert.deepEqual([...html.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),[...STAGES.map(s=>s.id),'practice']);
+ for(const d of DRY_YARDS){assert.equal(validateYard(d),d);const g=createAuthoredYard(d),h=createAuthoredYard(d);g.pods[0].x=99;assert.notEqual(h.pods[0].x,99);assert.notEqual(d.cargo[0].x,99);}
+});
+test('validation rejects bad bounds, geometry, duplicate ids, missing links and unsupported cargo',()=>{
+ const bad=[d=>d.trench.floor=0,d=>d.solids[0].max.x=NaN,d=>d.solids[1].id=d.solids[0].id,d=>d.locks[0]='missing',d=>d.cargo[0].x=6,d=>d.hints[0]='unknown',d=>d.deck.maxAngle=1.5];
+ for(const mutate of bad){const d=structuredClone(DRY_YARDS[0]);mutate(d);assert.throws(()=>validateYard(d),/Yard:/);}
+ const g=structuredClone(DRY_YARDS[1]);g.cargo[0].y+=.1;assert.throws(()=>validateYard(g),/unsupported shelf cargo/);
+});
+test('Twin Lock remains unchanged after first actual fracture and then both pods roll by gravity',()=>{
+ for(const order of [['lock-west','lock-east'],['lock-east','lock-west']]){
+  const g=createAuthoredYard(DRY_YARDS[0]),initial=recoverySummary(g);
+  for(let i=0;i<240;i++)stepRecovery(g,1/120);assert.deepEqual(recoverySummary(g),initial);
+  shot(g,order[0]);settle(g);assert.equal(g.world.parts.get(order[0]).broken,true);assert.equal(g.world.parts.get(order[1]).broken,false);assert.equal(g.deck.latch,true);assert.equal(g.deck.angle,0);assert.equal(g.pods.every(p=>p.status==='available'),true);
+  shot(g,order[1]);assert.equal(g.deck.latch,false);assert.equal(g.pods.every(p=>p.status==='available'),true);assert.ok(!canLaunch(g));settle(g);
+  assert.equal(g.result.score,225);assert.equal(g.result.recovered,2);assert.equal(g.events.some(e=>e.type==='nudge'),false);assert.equal(g.deck.angle,DRY_YARDS[0].deck.maxAngle);
+ }
+});
+test('Drop Gantry independent shelf destruction, intact distant cargo, actual depth and no nudges',()=>{
+ const g=createAuthoredYard(DRY_YARDS[1]),initial=recoverySummary(g);
+ for(let i=0;i<240;i++)stepRecovery(g,1/120);assert.deepEqual(recoverySummary(g),initial);
+ const heights=g.pods.map(p=>p.y);
+ shot(g,'gantry-west');assert.equal(g.pods[0].y,heights[0]);assert.equal(g.pods[0].status,'available');assert.equal(canLaunch(g),false);
+ // The former support is invalidated by the actual fracture; gravity acts on the next step.
+ for(let i=0;i<600&&!g.result&&g.pods[0].status!=='recovered';i++)stepRecovery(g,1/120);
+ assert.equal(g.pods[0].y,DRY_YARDS[1].trench.floor+POD_RADIUS);assert.equal(g.pods[0].status,'recovered');
+ assert.equal(g.pods[1].y,heights[1]);assert.equal(g.pods[1].status,'available');
+ shot(g,'gantry-east');settle(g);assert.equal(g.result.score,225);assert.equal(g.events.some(e=>e.type==='nudge'),false);assert.ok(g.world.parts.get('gantry-crown').hp===4);
+});
+test('budget failures: three solid or empty shots never score phantom recovery',()=>{
+ for(const d of DRY_YARDS){const g=createAuthoredYard(d);for(let i=0;i<3;i++){assert.ok(beginRecoveryShot(g));resolveRecoveryShot(g,null,{x:0,y:0,z:0});stepRecovery(g,1/120);}
+ assert.equal(g.result.kind,'failed');assert.equal(g.result.score,0);assert.equal(g.pods.every(p=>p.status==='available'),true);}
+});

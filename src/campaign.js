@@ -3,11 +3,13 @@
 import {createDestruction,structureMoving} from './destruction.js';
 import {createRecovery} from './salvage.js';
 import {createSluice} from './sluice.js';
+import {DRY_YARDS,createAuthoredYard} from './yard-data.js';
 
 export const STAGES=Object.freeze([
  Object.freeze({id:'tower',name:'01 · Breaking Yard',title:'THE BREAKING YARD',brief:'Drop the west span to the lower yard; leave the east bay standing.',create:createDestruction}),
  Object.freeze({id:'salvage',name:'02 · Salvage Yard',title:'THE SALVAGE YARD',brief:'Recover both pods within three shots.',create:createRecovery}),
- Object.freeze({id:'sluice',name:'03 · Sluice Yard',title:'THE SLUICE YARD',brief:'Recover Copper via water and clay or a direct nudge.',create:createSluice})
+ Object.freeze({id:'sluice',name:'03 · Sluice Yard',title:'THE SLUICE YARD',brief:'Recover Copper via water and clay or a direct nudge.',create:createSluice}),
+ ...DRY_YARDS.map(d=>Object.freeze({id:d.id,name:d.name,title:d.title,brief:d.brief,definition:d,create:()=>createAuthoredYard(d)}))
 ]);
 export const stageFor=id=>STAGES.find(s=>s.id===id)??STAGES[1];
 export const stageURL=id=>'?mode='+stageFor(id).id;

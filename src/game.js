@@ -8,7 +8,7 @@ const $=s=>document.querySelector(s);
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
 const mode=new URLSearchParams(location.search).get('mode');
 const tower=mode==='tower',practice=mode==='practice'||tower,sluice=mode==='sluice';
-const activeStage=stageFor(mode);
+const activeStage=stageFor(mode),custom=activeStage.definition;
 const newRecovery=()=>practice?null:activeStage.create();
 let towerShots=0,towerOutcome=null;
 let storage;try{storage=window.localStorage;}catch{}
@@ -64,12 +64,12 @@ function decorate(){
  for(let z=-6;z<=6;z+=2)line([{x:-7,y:.015,z},{x:7,y:.015,z}],'#506066',.8);
  polygon([{x:-5.7,y:.02,z:4.7},{x:5.6,y:.02,z:4.7},{x:5.6,y:.02,z:5.6},{x:-5.7,y:.02,z:5.6}],'#484b46');
  for(let x=-5;x<5;x+=1.6)line([{x,y:.025,z:4.7},{x:x+.7,y:.025,z:5.6}],'#9a7c4b',2);
- for(const b of (sluice?recovery.solids:getColliders(world))){
+ for(const b of (sluice?recovery.solids:custom?recovery.layout.solids(recovery):getColliders(world))){
   polygon([{x:b.min.x-.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.max.z+.17},{x:b.min.x-.17,y:.018,z:b.max.z+.17}],'#14272c88');
  }
- const faces=sluice?[]:[...stationary];
+ const faces=sluice||custom?[]:[...stationary];
  if(recovery){
-  const t=sluice?SLUICE_TRENCH:TRENCH, y=t.floor,D=sluice?SLUICE_DECK:DECK;
+  const t=recovery.layout?.trench??TRENCH, y=t.floor,D=custom?recovery.layout.deck:sluice?SLUICE_DECK:DECK;
   const q=(x,y,z)=>({x,y,z});
   polygon([q(t.x0,0,t.z0),q(t.x1,0,t.z0),q(t.x1,0,t.z1),q(t.x0,0,t.z1)],'#101e23','#91c6c0',1.5);
   polygon([q(t.x0,y,t.z0),q(t.x1,y,t.z0),q(t.x1,y,t.z1),q(t.x0,y,t.z1)],'#24403e');
@@ -78,6 +78,7 @@ function decorate(){
   polygon([q(t.x0,0,t.z0),q(t.x0,0,t.z1),q(t.x0,y,t.z1),q(t.x0,y,t.z0)],'#355f61');
   polygon([q(t.x1,0,t.z0),q(t.x1,0,t.z1),q(t.x1,y,t.z1),q(t.x1,y,t.z0)],'#355f61');
   for(let x=t.x0+.25;x<t.x1-.35;x+=.72)line([q(x,.026,t.z1+.035),q(x+.28,.026,t.z1+.20)],'#c6ae60',2);
+  if(D){
   const a=recovery.deck.angle, x0=D.x-D.halfWidth,x1=D.x+D.halfWidth;
   const top=[deckPoint(a,0,x0,D),deckPoint(a,0,x1,D),deckPoint(a,D.length,x1,D),deckPoint(a,D.length,x0,D)];
   const low=top.map(p=>({...p,y:p.y-.09}));
@@ -86,34 +87,36 @@ function decorate(){
   addFace([top[1],top[2],low[2],low[1]],'#567c81');
   addFace([top[2],top[3],low[3],low[2]],'#4c6a69');
   addFace(top,'#afcfcb');
-  faces.push(...cuboid(sluice?recovery.layout.hinge:HINGE,colors.static));
-  if(!sluice&&recovery.deck.latch)faces.push(...cuboid(LATCH,colors.joint));
+  faces.push(...cuboid(recovery.layout?.hinge??HINGE,colors.static));
+  }
+  if(!sluice&&!custom&&recovery.deck.latch)faces.push(...cuboid(LATCH,colors.joint));
   if(sluice){
    const clay=['#bf8750','#78503d','#9a623e','#dcaa65'],grit=['#b39b66','#6a6744','#8b7952','#d7bc7b'];
    for(const b of recovery.solids)faces.push(...cuboid(b,b.id==='sluice-gate'?colors.joint:b.material==='clay'?clay:b.material==='grit'?grit:colors.static));
    for(const b of sluiceWater(recovery))faces.push(...cuboid(b,['#24788bb5','#22667d','#369ca3c4','#65d5d5e5']));
   }
-  for(const pod of recovery.pods)if(pod.status!=='lost')faces.push(...cuboid(podBox(pod),pod.status==='recovered'?cargoColors.recovered:(pod.id==='cargo-direct'||sluice)?cargoColors.amber:cargoColors.teal));
+  for(const pod of recovery.pods)if(pod.status!=='lost')faces.push(...cuboid(podBox(pod),pod.status==='recovered'?cargoColors.recovered:(pod===recovery.pods[0])?cargoColors.amber:cargoColors.teal));
  }
 
  for(const p of world.parts.values())if(!p.broken)faces.push(...cuboid(partBox(p),colors[p.material]));
  faces.sort((a,b)=>b.depth-a.depth);
  for(const face of faces)polygon(face.v,face.color,'#20363d',1);
  if(recovery){
-  label({x:0,y:.15,z:-.75},'SALVAGE TRENCH','#b4e1ca');
-  if(!sluice&&recovery.deck.latch)label({x:DECK.x+.24,y:.48,z:.1},'LATCH','#f5d693');
+  label({x:(recovery.layout?.trench.x0+recovery.layout?.trench.x1)/2||0,y:.15,z:-.75},'SALVAGE TRENCH','#b4e1ca');
+  if(!sluice&&!custom&&recovery.deck.latch)label({x:DECK.x+.24,y:.48,z:.1},'LATCH','#f5d693');
   if(sluice){
    label({x:2.8,y:2.65,z:.5},'HEADWATER','#92ecf0');
    if(!recovery.open)label({x:1,y:2.3,z:1.1},'GATE','#ffdc92');
    if(recovery.deck.latch)label({x:-2.6,y:1.45,z:.45},'CLAY FOOT','#eab87a');
   }
+  if(custom)for(const id of custom.hints){const p=world.parts.get(id);if(!p.broken){const b=partBox(p);label({x:(b.min.x+b.max.x)/2,y:b.max.y+.24,z:b.max.z},p.label.toUpperCase(),'#ffdc92');}}
   for(const pod of recovery.pods){
-   if(pod.status==='available')label({x:pod.x,y:pod.y+.46,z:pod.z},sluice?'COPPER':pod.id==='cargo-direct'?'AMBER':'TEAL',(sluice||pod.id==='cargo-direct')?'#ffce90':'#a4eee5');
+   if(pod.status==='available')label({x:pod.x,y:pod.y+.46,z:pod.z},custom?pod.label.toUpperCase():sluice?'COPPER':pod.id==='cargo-direct'?'AMBER':'TEAL',pod===recovery.pods[0]?'#ffce90':'#a4eee5');
    else if(pod.status==='recovered'){
     // Above-lip locator for an actually settled pod hidden by tall nearby scenery.
     const locator={x:pod.x,y:.12,z:pod.z};
     ring(locator,9,'#a7f0b8',2);line([locator,{...locator,y:.72}],'#a7f0b8',1,[3,3]);
-    label({...locator,y:.88},sluice?'COPPER IN':pod.id==='cargo-direct'?'AMBER IN':'TEAL IN','#c5f8cb');
+    label({...locator,y:.88},(custom?pod.label.toUpperCase():sluice?'COPPER':pod.id==='cargo-direct'?'AMBER':'TEAL')+' IN','#c5f8cb');
    }
  }
 
@@ -169,7 +172,7 @@ function paint(){
   line(short,'#ffc981bb',2,[6,5]);
   const end=shown.impact?.point;
   if(end){
-   const color=(world.parts.has(shown.impact.id)||['cargo-direct','cargo-deck','cargo-latch','sluice-cargo','sluice-gate'].includes(shown.impact.id))?'#95edb5':'#fb927e';
+   const color=(world.parts.has(shown.impact.id)||(recovery?.pods.some(p=>p.id===shown.impact.id)||['cargo-latch','sluice-gate'].includes(shown.impact.id)))?'#95edb5':'#fb927e';
    ring({x:end.x,y:.045,z:end.z},12,color,2.5);
    const s=screen(end);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x,s.y,8,0,Math.PI*2);ctx.stroke();
    const ground=screen({x:end.x,y:0,z:end.z});
@@ -254,8 +257,8 @@ function demo(id){
  if(preview.impact?.id!==id)throw new Error('Demonstration and preview diverged');
  launch();
 }
-$('#demo-direct').addEventListener('click',()=>demo(sluice?'sluice-cargo':'cargo-direct'));
-$('#demo-latch').addEventListener('click',()=>demo(sluice?'sluice-gate':'cargo-latch'));
+$('#demo-direct').addEventListener('click',()=>demo(custom?custom.hints[0]:sluice?'sluice-cargo':'cargo-direct'));
+$('#demo-latch').addEventListener('click',()=>demo(custom?custom.hints[1]:sluice?'sluice-gate':'cargo-latch'));
 for(const el of document.querySelectorAll('.practice-only'))el.hidden=!practice;
 for(const el of document.querySelectorAll('.recovery-only'))el.hidden=practice;
 if(sluice){
@@ -263,6 +266,11 @@ if(sluice){
  $('#mode-intro').textContent='Open the cistern to wash away the clay footing, or nudge the cargo directly.';
  $('#demo-direct').textContent='Try: nudge Copper cargo';$('#demo-latch').textContent='Try: breach cistern';
  $('#fluid-panel').hidden=false;$('#salvage-help').hidden=true;$('#sluice-help').hidden=false;
+}
+if(custom){
+ document.title='Spillshot · '+custom.name;$('#mode-title').textContent=custom.title;$('#mode-trial').textContent='Spillshot / Campaign '+custom.name.slice(0,2);
+ $('#mode-intro').textContent=custom.brief;$('#salvage-help').textContent=custom.help+' Three shots. Retry (R) restores every object.';
+ for(const [i,id] of custom.hints.entries())$(i===0?'#demo-direct':'#demo-latch').textContent='Try: break '+world.parts.get(id).label;
 }
 if(practice){$('#mode-title').textContent='THE BREAKING YARD';$('#mode-trial').textContent='Spillshot / Trial 02';$('#mode-intro').textContent='Fracture brittle piers, punch holes in infill and watch unsupported spans fall.';}
 // Unlike unlimited structural practice, Tower has a three-shot contract.
@@ -318,7 +326,7 @@ function updateRecoveryUI(){
   $('#result').textContent=(s.result.kind==='success'?'Yard cleared!':'Recovery failed.')+' '+s.result.recovered+'/'+s.result.total+' recovered · '+s.result.score+' points'+(s.result.saved?' · '+s.result.saved+' shot saved':'')+(s.result.lost?' · '+s.result.lost+' lost':'')+'. Retry (R).';
   $('#status').textContent=s.result.kind==='success'?'All cargo settled in the trench.':'No complete recovery. Retry to start fresh.';
  }
- for(const id of ['demo-direct','demo-latch'])$('#'+id).disabled=!canFire()||(id==='demo-direct'?s.pods[0].status!=='available':sluice?s.fluid.open:!s.deck.latch);
+ for(const [i,id] of ['demo-direct','demo-latch'].entries())$('#'+id).disabled=!canFire()||(custom?world.parts.get(custom.hints[i]).broken:id==='demo-direct'?s.pods[0].status!=='available':sluice?s.fluid.open:!s.deck.latch);
  if(sluice){
   $('#fluid-status').textContent=(s.fluid.open?'Breached':'Sealed')+' · '+Math.round(s.fluid.total?s.fluid.escaped/s.fluid.total*100:0)+'% water outside cistern';
   $('#foot-status').textContent=s.fluid.contacts+' bonded footing contacts · '+s.fluid.eroded+' wetted clay · '+s.fluid.slumped+' shed grains';
@@ -351,7 +359,8 @@ function frame(ms){
  for(const id of ['demo-pier','demo-panel','demo-joint'])$( '#'+id).disabled=!canFire();
  if(busy&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · '+(sluice?'Water, clay and cargo settling':recovery?'Cargo or deck settling':'Structure settling')+' — firing temporarily held.';
  const summary=summarize(world);
- if(sluice)$('#structure-status').textContent=recovery.deck.latch?'Deck supported by bonded clay':'Deck released · gravity hinge';
+ if(custom)$('#structure-status').textContent=custom.hints.map(id=>world.parts.get(id).label+': '+(world.parts.get(id).broken?'FRACTURED':'INTACT')).join(' · ')+(custom.deck?' · '+(recovery.deck.latch?'Deck supported':'Deck released'):' · Gravity drop');
+ else if(sluice)$('#structure-status').textContent=recovery.deck.latch?'Deck supported by bonded clay':'Deck released · gravity hinge';
  else $('#structure-status').textContent='West span: '+(summary.parts['roof-left'].falling?'FALLING':summary.parts['roof-left'].settled?'LANDED':'SUPPORTED')+
   ' · East span: '+(summary.parts['roof-right'].falling?'FALLING':summary.parts['roof-right'].settled?'LANDED':'SUPPORTED')+
   ' · debris '+summary.debris;

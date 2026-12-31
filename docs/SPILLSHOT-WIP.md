@@ -121,3 +121,33 @@ executable, so real browser acceptance is not claimed from the Node checks.
 No dependencies added. Next: actual browser qualification and a deliberately
 different authored geometry with explicit stage-data adapters; this is not
 yet a generic arbitrary-layout editor or six-to-eight stage campaign.
+
+## 2026-12-31 06:16 — Issue #5 two data-authored dry yards
+
+Base bb1d51d2676a924b092f6883992282378dfa40a4. Added two distinct
+stages to reach five selectable campaign yards (plus unlimited practice).
+Twin Lock has two independently breakable lock objects, either alone
+retains the wide gravity deck with both pods; either order of two real
+swept impacts removes both contacts, then gravity tilt rolls both pods
+into the basin and yields 225 points. Drop Gantry has no deck: independently
+fracture two elevated support ledges, with the other cargo remaining fixed
+after the first hit. Actual stepped gravity, containment and dwell deliver
+each pod to the recessed basin; both untouched cargo and intact gantry
+frame controls pass. The former shelf contact must be invalidated at impact
+or a shot can be offered in the one-step window before the fall; fixed by
+checking real remaining solid support, not injecting downward velocity.
+
+A compact source-editable data format with validation constructs both
+yards, chooses actual scope-specific collider/render geometry and can use
+verified aim seeds with swept-trace fallback. No donor changes, no generic
+editor claim. Stable IDs, malformed/duplicate/out-of-board/unsupported
+starts, both lock orders, pristine idle, physical negative and three-miss
+failure covered. All 64 Node tests and seven retained donor Wasm comparisons
+passed (each retained 11,858,775 units). Browser suite now covers both
+new stages, one-lock guard, separated collection, next-stage, persistence
+and retry. Cloud local Chromium binary missing; DevRig browser qualification
+will be reported independently on exact published tree, not inferred from
+Node. Next: a sixth yard with a genuinely different physical interaction
+rather than another lock or water fixture, possibly movable physical
+counterweight/contact transfer; validate actual causal behavior before
+expanding the roster.
