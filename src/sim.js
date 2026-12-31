@@ -1,15 +1,28 @@
 import {W,H,D,AIR,ROCK,SAND,WATER,PACKED,BED,SLATE,ORE,idx,CUTS,createTerrain} from './terrain.js';
 export {W,H,D,AIR,ROCK,SAND,WATER,PACKED,BED,SLATE,ORE,idx};
-const STRIDE=W*H,CX=W/16,CY=H/16,CZ=D/16,C=CX*CY*CZ,MAX=255;
+const MAX=255;
+const stockDimensions=[W,H,D];
+const grid=w=>w.dimensions??stockDimensions;
+const offset=(w,x,y,z)=>x+grid(w)[0]*(y+grid(w)[1]*z);
+const chunkCount=([w,h,d])=>(w>>4)*(h>>4)*(d>>4);
+// Reuse the same donor stepping and editing law for authored miniature worlds.
+// Chunk dimensions stay aligned to preserve the existing active-chunk contract.
+export function newFluidGrid(dimensions,cells,water,seed=1027){
+ if(!Array.isArray(dimensions)||dimensions.length!==3||dimensions.some(n=>!Number.isInteger(n)||n<16||n%16))throw Error('Fluid grid requires positive 16-aligned dimensions');
+ const n=dimensions.reduce((a,b)=>a*b,1);
+ if(!(cells instanceof Uint8Array)||!(water instanceof Uint8Array)||cells.length!==n||water.length!==n)throw Error('Fluid grid plane mismatch');
+ const C=chunkCount(dimensions);
+ return {dimensions:[...dimensions],cells,water,seed,tick:0,eroded:0,
+  awake:new Uint8Array(C).fill(1),next:new Uint8Array(C),seen:new Uint32Array(n),wet:new Uint8Array(n)};
+}
 const d4=[[1,0],[-1,0],[0,1],[0,-1]];
-const cid=(x,y,z)=>(x>>4)+(y>>4)*CX+(z>>4)*CX*CY;
 const mix=(x,z,seed)=>((Math.imul(x+1,1597334677)^Math.imul(z+1,3812015801)^seed)>>>0);
 export function newQuarry(seed=1027){
  const {cells,water}=createTerrain(seed);
- return {cells,water,seed,tick:0,eroded:0,awake:new Uint8Array(C).fill(1),
-   next:new Uint8Array(C),seen:new Uint32Array(cells.length),wet:new Uint8Array(cells.length)};
+ return newFluidGrid(stockDimensions,cells,water,seed);
 }
 function wake(w,x,y,z){
+ const [W,H,D]=grid(w),CX=W>>4,CY=H>>4,CZ=D>>4;
  const xx=x>>4,yy=y>>4,zz=z>>4,s=xx+yy*CX+zz*CX*CY;
  const a=(x&15),b=(y&15),c=(z&15);
  w.next[s]=1;
@@ -21,25 +34,35 @@ function wake(w,x,y,z){
  if(c===15&&zz<CZ-1)w.next[s+CX*CY]=1;
 }
 function replace(w,x,y,z,m){
- const i=idx(x,y,z),old=w.cells[i];
+ const i=offset(w,x,y,z),old=w.cells[i];
  if(old===BED)return 0;
  if(m===WATER){if(old!==AIR||w.water[i]===255)return 0;w.water[i]=255;}
  else{if(old===m&&w.water[i]===0)return 0;w.cells[i]=m;w.water[i]=0;}
  w.wet[i]=0;wake(w,x,y,z);return 1;
 }
-function admit(w){for(let i=0;i<C;i++)w.awake[i]|=w.next[i];}
-export function openCut(w,name){
- const [x0,y0,z0,x1,y1,z1]=CUTS[name];let n=0;
- for(let z=z0;z<z1;z++)for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
-   if(w.cells[idx(x,y,z)]!==AIR)n+=replace(w,x,y,z,AIR);
+function admit(w){for(let i=0;i<w.awake.length;i++)w.awake[i]|=w.next[i];}
+export function cutBox(w,[x0,y0,z0,x1,y1,z1]){
+ const [W,H,D]=grid(w);let n=0;
+ for(let z=Math.max(1,z0);z<Math.min(D-1,z1);z++)for(let y=Math.max(3,y0);y<Math.min(H-1,y1);y++)for(let x=Math.max(1,x0);x<Math.min(W-1,x1);x++){
+  if(w.cells[offset(w,x,y,z)]!==AIR)n+=replace(w,x,y,z,AIR);
  }
  admit(w);return n;
 }
+// Explicit loss of a bonded support changes packed material into mobile
+// grains without deleting mass. The same wake/admit path as editor cuts.
+export function loosenPacked(w,x,y,z){
+ const [W,H,D]=grid(w);
+ if(x<1||x>=W-1||y<3||y>=H-1||z<1||z>=D-1)return false;
+ const i=offset(w,x,y,z);if(w.cells[i]!==PACKED)return false;
+ w.cells[i]=SAND;w.wet[i]=0;wake(w,x,y,z);admit(w);return true;
+}
+export const openCut=(w,name)=>cutBox(w,CUTS[name]);
 export const breach=w=>openCut(w,'breach');
 export const diversion=w=>openCut(w,'divert');
 export const basinGate=w=>openCut(w,'basin');
 export const lowerSluice=w=>openCut(w,'lower');
 export function brush(w,x,y,z,r,m){
+ const [W,H,D]=grid(w),idx=(x,y,z)=>offset(w,x,y,z);
  r=Math.min(9,Math.max(1,r|0));m=[AIR,ROCK,SAND,WATER].includes(m)?m:AIR;
  let n=0;
  for(let k=Math.max(1,z-r);k<=Math.min(D-2,z+r);k++)
@@ -53,6 +76,7 @@ export function brush(w,x,y,z,r,m){
 }
 // Ordered, conservative exchanges. Separate fractional liquid mass never occupies a rock/grain.
 export function step(w,passes=3){
+ const [W,H,D]=grid(w),STRIDE=W*H,CX=W>>4,CY=H>>4,idx=(x,y,z)=>x+y*W+z*STRIDE;
  const a=w.cells,f=w.water,t=++w.tick,mark=w.seen,wet=w.wet;
  w.next.fill(0);
  let moved=0,active=0;

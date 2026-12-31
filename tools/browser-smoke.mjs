@@ -284,6 +284,36 @@ try{
  await evaluate('document.querySelector("#reset").click()');
  await eventually(async()=>{const g=await cargoState();return g.remaining===3&&g.recovered===0&&!g.result?g:null},'failed retry');
  console.log('PASS exhausted miss budget, failed result and retry');
+ // Issue #4: the ordinary wet yard launches real manual and guided ballistic shots.
+ await call('Page.navigate',{url:url+'/?mode=sluice'});
+ await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&!!JSON.parse(document.querySelector("#yard").dataset.recovery).fluid'),'sluice ready');
+ await evaluate('document.querySelector("#yard").scrollIntoView({block:"center"})');await sleep(90);scene=await getScene();
+ const wetInitial=await cargoState();assert.equal(wetInitial.fluid.total,26775);assert.equal(wetInitial.fluid.escaped,0);
+ assert.equal(wetInitial.fluid.contacts,2);assert.equal(wetInitial.fluid.gateCells,15);
+ await writeFile('artifacts/sluice-sealed.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ // Aim at the real cistern gate with an ordinary pointer drag; the first hit is the actual solid.
+ const breach=await evaluate(`(async()=>{const sh=await import('/src/shot.js'),wet=await import('/src/sluice.js'),c=document.querySelector('#yard'),r=c.getBoundingClientRect(),s=wet.findSluiceShot(wet.createSluice(),'sluice-gate'),v=sh.aimAt(s.aim,s.power,s.loft).velocity;
+  const p=sh.project({x:v.x,y:0,z:v.z},{x:0,y:0,z:0}),n=Math.hypot(p.x,p.y),reach=s.power*r.height*.37;
+  return {dx:-p.x/n*reach,dy:-p.y/n*reach,loft:Math.round(s.loft*180/Math.PI)};})()`);
+ await evaluate(`const s=document.querySelector('#loft');s.value=${breach.loft};s.dispatchEvent(new Event('input'))`);
+ await begin(scene.x,scene.y);await move(scene.x+breach.dx,scene.y+breach.dy);
+ assert.equal((await state()).target,'Brittle cistern gate');
+ await end(scene.x+breach.dx,scene.y+breach.dy);
+ await eventually(async()=>{const g=await cargoState();return g.fluid.open&&g.fluid.escaped>0?g:null},'real breach drains cistern',12000);
+ await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'water-caused settled cargo',20000);
+ const wetWin=await cargoState();assert.equal(wetWin.result.score,150);assert.equal(wetWin.fluid.total,26775);
+ assert.equal(wetWin.fluid.contacts,0);assert.equal(wetWin.fluid.eroded,2);
+ assert.deepEqual(wetWin.events.map(e=>e.type),['gate-breach','footing-release','recovered']);
+ await writeFile('artifacts/sluice-water-success.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#reset").click()');
+ await eventually(async()=>{const g=await cargoState();return g.remaining===3&&!g.result?g:null},'wet retry');
+ assert.deepEqual(await cargoState(),wetInitial);
+ await evaluate('document.querySelector("#demo-direct").click()');
+ await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'same yard dry alternative',12000);
+ const dryWin=await cargoState();assert.equal(dryWin.result.score,150);assert.equal(dryWin.fluid.escaped,0);
+ assert.equal(dryWin.fluid.contacts,2);assert.equal(dryWin.fluid.gateCells,15);
+ await writeFile('artifacts/sluice-direct-success.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ console.log('PASS sluice ordinary pointer gate, actual water/footing chain, scored recovery, retry and dry direct alternative');
  required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
  console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
 }finally{

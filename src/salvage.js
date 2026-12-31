@@ -19,13 +19,17 @@ export function createRecovery(){
   pod('cargo-deck','Teal cargo',DECK.x,DECK.height+POD_RADIUS,1.65,'deck')
  ],shots:0,inFlight:false,result:null,events:[]};
 }
-export function deckPoint(angle,s,x=DECK.x){
- return {x,y:DECK.height-s*Math.sin(angle),z:DECK.hingeZ-s*Math.cos(angle)};
+const deckOf=g=>g.layout?.deck??DECK;
+const hingeOf=g=>g.layout?.hinge??HINGE;
+const trenchOf=g=>g.layout?.trench??TRENCH;
+const solidsOf=g=>g.layout?.solids?.(g)??getColliders(g.world);
+export function deckPoint(angle,s,x=DECK.x,deck=DECK){
+ return {x,y:deck.height-s*Math.sin(angle),z:deck.hingeZ-s*Math.cos(angle)};
 }
-function deckSurface(angle,x,z){
- if(Math.abs(x-DECK.x)>DECK.halfWidth)return null;
- const s=(DECK.hingeZ-z)/Math.cos(angle);
- return s>=0&&s<=DECK.length?deckPoint(angle,s,x).y:null;
+function deckSurface(angle,x,z,deck){
+ if(Math.abs(x-deck.x)>deck.halfWidth)return null;
+ const s=(deck.hingeZ-z)/Math.cos(angle);
+ return s>=0&&s<=deck.length?deckPoint(angle,s,x,deck).y:null;
 }
 export function podBox(p){
  const r=POD_RADIUS;
@@ -34,29 +38,29 @@ export function podBox(p){
 // Short contiguous deck collision strips follow the actual physical surface;
 // no stationary target remains when the deck lowers.
 export function recoveryColliders(g){
- const boxes=[...getColliders(g.world),HINGE];
+ const deck=deckOf(g),boxes=[...solidsOf(g),hingeOf(g)];
  // The floor is a genuine depression for both projectile and cargo. The surrounding
  // slabs leave the trench open rather than declaring a flat invisible floor.
  const slab=(x0,y0,z0,x1,y1,z1,id='ground')=>({id,label:id==='ground'?'Ground':'Trench floor',min:{x:x0,y:y0,z:z0},max:{x:x1,y:y1,z:z1}});
- const t=TRENCH,w=BOARD.width/2,d=BOARD.depth/2;
+ const t=trenchOf(g),w=BOARD.width/2,d=BOARD.depth/2;
  boxes.push(slab(-w,-1,-d,t.x0,0,d),slab(t.x1,-1,-d,w,0,d),
    slab(t.x0,-1,-d,t.x1,0,t.z0),slab(t.x0,-1,t.z1,t.x1,0,d),
    slab(t.x0,-1,t.z0,t.x1,t.floor,t.z1,'trench-floor'));
- if(g.deck.latch)boxes.push(LATCH);
+ if(g.deck.latch&&!g.layout)boxes.push(LATCH);
  for(let i=0;i<12;i++){
-  const a=deckPoint(g.deck.angle,DECK.length*i/12),b=deckPoint(g.deck.angle,DECK.length*(i+1)/12);
-  boxes.push({id:'cargo-ramp',label:'Tilting deck',min:{x:DECK.x-DECK.halfWidth,y:Math.min(a.y,b.y)-.09,z:b.z},max:{x:DECK.x+DECK.halfWidth,y:Math.max(a.y,b.y),z:a.z}});
+  const a=deckPoint(g.deck.angle,deck.length*i/12,deck.x,deck),b=deckPoint(g.deck.angle,deck.length*(i+1)/12,deck.x,deck);
+  boxes.push({id:'cargo-ramp',label:'Tilting deck',min:{x:deck.x-deck.halfWidth,y:Math.min(a.y,b.y)-.09,z:b.z},max:{x:deck.x+deck.halfWidth,y:Math.max(a.y,b.y),z:a.z}});
  }
  for(const p of g.pods)if(p.status==='available')boxes.push(podBox(p));
  return boxes;
 }
-const contained=p=>p.x-POD_RADIUS>=TRENCH.x0-EPS&&p.x+POD_RADIUS<=TRENCH.x1+EPS&&p.z-POD_RADIUS>=TRENCH.z0-EPS&&p.z+POD_RADIUS<=TRENCH.z1+EPS;
-const overTrench=p=>p.x>=TRENCH.x0&&p.x<=TRENCH.x1&&p.z>=TRENCH.z0&&p.z<=TRENCH.z1;
+const contained=(p,t)=>p.x-POD_RADIUS>=t.x0-EPS&&p.x+POD_RADIUS<=t.x1+EPS&&p.z-POD_RADIUS>=t.z0-EPS&&p.z+POD_RADIUS<=t.z1+EPS;
+const overTrench=(p,t)=>p.x>=t.x0&&p.x<=t.x1&&p.z>=t.z0&&p.z<=t.z1;
 function speed(p){return Math.hypot(p.vx,p.vy,p.vz);}
 function cargoMoving(g){
- return g.pods.some(p=>p.status==='available'&&(!p.support||speed(p)>0||(contained(p)&&p.support==='trench'&&p.dwell<SETTLE)));
+ return g.pods.some(p=>p.status==='available'&&(!p.support||speed(p)>0||(contained(p,trenchOf(g))&&p.support==='trench'&&p.dwell<SETTLE)));
 }
-export const recoveryMoving=g=>structureMoving(g.world)||(!g.deck.latch&&g.deck.angle<DECK.maxAngle-EPS)||cargoMoving(g);
+export const recoveryMoving=g=>Boolean(g.waterWork)||structureMoving(g.world)||(!g.deck.latch&&g.deck.angle<deckOf(g).maxAngle-EPS)||cargoMoving(g);
 export function canLaunch(g){return !g.result&&!g.inFlight&&g.shots<SHOT_LIMIT&&!recoveryMoving(g);}
 export function beginRecoveryShot(g){
  if(!canLaunch(g))return false;
@@ -69,14 +73,16 @@ export function resolveRecoveryShot(g,hit,velocity){
  if(p){
   // The incoming shot contributes a bounded fraction of its actual momentum;
   // where the pod eventually comes to rest is solely the subsequent simulation.
-  p.vx+=velocity.x*.35;
-  p.vz+=velocity.z*.35;
+  const impulse=g.layout?.nudgeScale??.35;
+  p.vx+=velocity.x*impulse;
+  p.vz+=velocity.z*impulse;
   p.vy=Math.max(.22,Math.abs(velocity.y)*.065);
   p.support=null;p.dwell=0;
   g.events.push({type:'nudge',id:p.id});
   return {kind:'cargo nudged'};
  }
- if(hit?.id==='cargo-latch'&&g.deck.latch){
+ const extra=g.layout?.impact?.(g,hit,velocity);if(extra)return extra;
+ if(hit?.id==='cargo-latch'&&g.deck.latch&&!g.layout){
   g.deck.latch=false;
   g.events.push({type:'latch-release',id:'cargo-latch'});
   return {kind:'latch released'};
@@ -95,7 +101,7 @@ function recoverResult(g){
 }
 function advancePod(g,p,h){
  if(p.status!=='available')return;
- const before={x:p.x,y:p.y,z:p.z};
+ const before={x:p.x,y:p.y,z:p.z},t=trenchOf(g),deck=deckOf(g);
  const rolling=p.support==='deck';
  if(rolling){
   // On a real inclined surface gravity supplies the tangent acceleration.
@@ -113,15 +119,15 @@ function advancePod(g,p,h){
 
  // Trench walls physically contain the below-grade cargo. Above the lip a
  // fast/lofted shot can still overfly the trench rather than grant recovery.
- if(overTrench(before)&&before.y-POD_RADIUS<-.04){
-  const x=clamp(p.x,TRENCH.x0+POD_RADIUS,TRENCH.x1-POD_RADIUS);
-  const z=clamp(p.z,TRENCH.z0+POD_RADIUS,TRENCH.z1-POD_RADIUS);
+ if(overTrench(before,t)&&before.y-POD_RADIUS<-.04){
+  const x=clamp(p.x,t.x0+POD_RADIUS,t.x1-POD_RADIUS);
+  const z=clamp(p.z,t.z0+POD_RADIUS,t.z1-POD_RADIUS);
   if(x!==p.x){p.x=x;p.vx*=-.16;}
   if(z!==p.z){p.z=z;p.vz*=-.16;}
  }
  // Respond to surviving solid part faces, not to the cosmetic debris cloud.
  // The toy solver deliberately uses the cargo bounding cube and planar walls.
- for(const b of [...getColliders(g.world),HINGE]){
+ for(const b of [...solidsOf(g),hingeOf(g)]){
   if(p.y+POD_RADIUS<=b.min.y||p.y-POD_RADIUS>=b.max.y)continue;
   const x0=b.min.x-POD_RADIUS,x1=b.max.x+POD_RADIUS,z0=b.min.z-POD_RADIUS,z1=b.max.z+POD_RADIUS;
   if(p.x<=x0||p.x>=x1||p.z<=z0||p.z>=z1)continue;
@@ -131,13 +137,13 @@ function advancePod(g,p,h){
   else if(before.z>=z1){p.z=z1;p.vz*=-.18;}
  }
 
- const top=deckSurface(g.deck.angle,p.x,p.z);
- const ground=overTrench(p)?TRENCH.floor:0;
- let floor=ground,kind=overTrench(p)?'trench':'ground';
+ const top=deckSurface(g.deck.angle,p.x,p.z,deck);
+ const ground=overTrench(p,t)?t.floor:0;
+ let floor=ground,kind=overTrench(p,t)?'trench':'ground';
  if(top!==null&&top>=floor&&(rolling||before.y-POD_RADIUS>=top-EPS)){
   floor=top;kind='deck';
  }
- for(const b of [...getColliders(g.world),HINGE]){
+ for(const b of [...solidsOf(g),hingeOf(g)]){
   if(p.x>=b.min.x&&p.x<=b.max.x&&p.z>=b.min.z&&p.z<=b.max.z&&b.max.y<=before.y-POD_RADIUS+EPS&&b.max.y>floor){
    floor=b.max.y;kind='solid';
   }
@@ -146,7 +152,7 @@ function advancePod(g,p,h){
   p.y=floor+POD_RADIUS;p.vy=0;p.support=kind;
  }else p.support=null;
  if(p.support&&Math.hypot(p.vx,p.vz)<.035&&(p.support!=='deck'||g.deck.angle===0)){p.vx=0;p.vz=0;}
- if(p.support==='trench'&&contained(p)&&speed(p)<=.12){
+ if(p.support==='trench'&&contained(p,t)&&speed(p)<=.12){
   p.dwell+=h;
   if(p.dwell+EPS>=SETTLE){
    p.status='recovered';p.vx=p.vy=p.vz=0;
@@ -156,14 +162,15 @@ function advancePod(g,p,h){
 }
 export function stepRecovery(g,dt){
  let remaining=Math.min(Math.max(dt,0),.08);
+ const deck=deckOf(g);
  stepDestruction(g.world,remaining);
  while(remaining>EPS){
   const h=Math.min(remaining,1/120);remaining-=h;
-  if(!g.deck.latch&&g.deck.angle<DECK.maxAngle){
+  if(!g.deck.latch&&g.deck.angle<deck.maxAngle){
    // Gravity-driven hinged plank, deliberately bounded by its physical stop.
-   g.deck.omega+=1.5*GRAVITY/DECK.length*Math.cos(g.deck.angle)*h;
-   g.deck.angle=Math.min(DECK.maxAngle,g.deck.angle+g.deck.omega*h);
-   if(g.deck.angle===DECK.maxAngle)g.deck.omega=0;
+   g.deck.omega+=1.5*GRAVITY/deck.length*Math.cos(g.deck.angle)*h;
+   g.deck.angle=Math.min(deck.maxAngle,g.deck.angle+g.deck.omega*h);
+   if(g.deck.angle===deck.maxAngle)g.deck.omega=0;
   }
   for(const p of g.pods)advancePod(g,p,h);
  }

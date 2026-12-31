@@ -42,3 +42,58 @@ Final qualification: 47/47 Node tests (38 inherited, nine new cargo tests); JS/W
 Next: issue #4 dry/flow controlled route and physically transported cargo;
 prove sealed control and a direct alternative, then issue #5 varied editable
 levels and picker. Preserve this exact complete dry loop as a reference.
+
+
+## 2026-12-31 04:16 — Trial 04: The Sluice Yard (issue #4)
+Exact predecessor: `af16ba02a3d1850ae6c093a97c8fecae7cf83826`, stacked #8.
+The optional second playable yard at `/?mode=sluice` embeds the same classic
+donor water/grain transport in a 32 × 16 × 32 aligned grid (16,384 voxels,
+0.4 world units per cell). The original classic-sized quarry and lab are
+retained; the shared cut and awake-chunk path works with either size.
+
+- **Sealed control:** exactly 26,775 fractional water units remain in the
+  tank; 15 gate cells, two continuous clay support columns and eight packed
+  cells stay intact. No water reaches the foot, no erosion, no cargo motion.
+- **Indirect positive:** ordinary swept first-hit at the real cistern gate
+  cuts exactly 15 cells through the shared donor edit. The actual water mass
+  then moves into the channel, contacts exposed clay, and the unchanged donor
+  wet-contact erosion law converts two packed cells. Both continuous support
+  paths fail. The remaining six unsupported upper packed cells are explicitly
+  loosened to SAND through the donor edit/wake path; the donor then moves the
+  grains. All eight clay/grain cells are conserved. The deck rotates under
+  gravity, cargo rolls and settles physically in the trench without a direct
+  nudge. At terminal state water totals 26,775, 24,981 outside the cistern;
+  one real shot earns 150 points. No scripted success timer.
+- **Matched negative:** remove only initial water from an otherwise identical
+  test fixture. The same ballistic gate cut does not erode or release the
+  footing, cargo remains on the deck, and there is no result.
+- **Direct alternative:** an actual low arc hits the Copper cargo, transfers
+  bounded incoming impulse and settles it in the same trench, 150 points in
+  one shot with all 15 gate cells, both support contacts, and zero escaped
+  water. This is the same level, not a separate easier mode.
+
+A side footing and clear lane on the deck avoid jamming the cargo against
+the moving clay: initial central footing trial did jam; the settled geometry
+was revised rather than bypassing solid collision. The first tank fixture
+also leaked into the trench from an accidental shared floor cut; narrowed
+trench now seals the exact volume. Wet solver runs at 30 Hz independently of
+render cadence. Fractional water surfaces come from live donor mass; water
+and sand movement are real, but there is no reciprocal liquid–rigid-body
+momentum solver: water's causal role is to wet/remove bonded clay contact,
+and the retained miniature gravity hinge/cargo model drives recovery.
+The terrain's rigid-contact loss and slumping are scoped to this authored
+footing, not an arbitrary voxel structural solver. All geometry remains
+source-authored; no claim of a general-purpose editor yet.
+
+Actual tests: seven focused native Node cases (sealed/empty matched controls,
+native exact gate cut, water and clay mass, both solved routes at 30/60/120 Hz,
+three genuine misses, reset, bounded grid), one CPU DOM/Canvas contract test
+of the ordinary wet entry, HUD, real hint shots, result, and retry, with the
+47 inherited tests retained. Classic donor Wasm/JS seven-fixture comparison
+retains identical mass at 144 steps. Added a real Chromium pointer/breach,
+direct alternative, reset and native screenshot scenario to the existing
+browser acceptance suite; cloud Chromium executable is missing after its
+workspace reset, so the new browser scenario has **not been executed**
+and the DOM check is not a visual or human play claim. Next: actual
+browser qualification when available, then issue #5: authored stage picker
+and a substantial varied stage set, preserve the complete dry/wet loops.

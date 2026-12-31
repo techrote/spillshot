@@ -58,3 +58,17 @@ ballistic shots as the pointer interface. Open `?mode=practice` for the earlier
 unlimited structural-destruction demonstrations (including the two independent
 span connections). The original VoxelSand donor lab remains independent.
 See [development checkpoint](docs/SPILLSHOT-WIP.md) for evidence and limitations.
+
+
+### Trial 04 — Sluice Yard
+Open the **Try the wet sluice yard** link from the Salvage Yard, or run the local entry
+with `/?mode=sluice`. One cargo sits on a clay-supported tilting deck beside a
+contained cistern. Hit the actual gate to drain the cistern; the visible donor
+water must reach and erode the packed footing before the hinge drops. The
+remaining unbonded clay slumps through the donor grain solver, and gravity
+moves the cargo towards the trench. A separate direct nudge can recover the
+same cargo with the cistern completely sealed. Both strategies use a real
+shot and only pay once the pod is fully contained and settled. Three shots,
+the same score and retry controls, and exact authored reset. The dry yard and
+`?mode=practice` remain available. The small grid uses the original JS donor
+transport and edits rather than a giant second quarry or a timed event.

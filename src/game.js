@@ -1,11 +1,15 @@
 import {BOARD,LAUNCHER,GRAVITY,CAMERA,project,groundFromScreen,aimAt,trace,sampleTrace} from './shot.js';
 import {createDestruction,getColliders,STATIC_OBSTACLES,partBox,applyImpact,stepDestruction,summarize,findDemonstration,structureMoving} from './destruction.js';
 import {createRecovery,recoveryColliders,beginRecoveryShot,resolveRecoveryShot,stepRecovery,recoverySummary,recoveryMoving,canLaunch,findRecoveryShot,podBox,deckPoint,DECK,HINGE,LATCH,TRENCH} from './salvage.js';
+import {createSluice,stepSluice,sluiceSummary,sluiceWater,findSluiceShot,SLUICE_DECK,SLUICE_TRENCH} from './sluice.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
-const practice=new URLSearchParams(location.search).get('mode')==='practice';
-let recovery=practice?null:createRecovery(),world=recovery?.world??createDestruction();
+const mode=new URLSearchParams(location.search).get('mode');
+const practice=mode==='practice',sluice=mode==='sluice';
+const newRecovery=()=>practice?null:sluice?createSluice():createRecovery();
+const contractSummary=()=>sluice?sluiceSummary(recovery):recoverySummary(recovery);
+let recovery=newRecovery(),world=recovery?.world??createDestruction();
 const colliders=()=>recovery?recoveryColliders(recovery):getColliders(world);
 const moving=()=>recovery?recoveryMoving(recovery):structureMoving(world);
 const canFire=()=>!flight&&(recovery?canLaunch(recovery):!structureMoving(world));
@@ -55,12 +59,12 @@ function decorate(){
  for(let z=-6;z<=6;z+=2)line([{x:-7,y:.015,z},{x:7,y:.015,z}],'#506066',.8);
  polygon([{x:-5.7,y:.02,z:4.7},{x:5.6,y:.02,z:4.7},{x:5.6,y:.02,z:5.6},{x:-5.7,y:.02,z:5.6}],'#484b46');
  for(let x=-5;x<5;x+=1.6)line([{x,y:.025,z:4.7},{x:x+.7,y:.025,z:5.6}],'#9a7c4b',2);
- for(const b of getColliders(world)){
+ for(const b of (sluice?recovery.solids:getColliders(world))){
   polygon([{x:b.min.x-.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.max.z+.17},{x:b.min.x-.17,y:.018,z:b.max.z+.17}],'#14272c88');
  }
- const faces=[...stationary];
+ const faces=sluice?[]:[...stationary];
  if(recovery){
-  const t=TRENCH, y=t.floor;
+  const t=sluice?SLUICE_TRENCH:TRENCH, y=t.floor,D=sluice?SLUICE_DECK:DECK;
   const q=(x,y,z)=>({x,y,z});
   polygon([q(t.x0,0,t.z0),q(t.x1,0,t.z0),q(t.x1,0,t.z1),q(t.x0,0,t.z1)],'#101e23','#91c6c0',1.5);
   polygon([q(t.x0,y,t.z0),q(t.x1,y,t.z0),q(t.x1,y,t.z1),q(t.x0,y,t.z1)],'#24403e');
@@ -68,18 +72,23 @@ function decorate(){
   polygon([q(t.x0,0,t.z1),q(t.x1,0,t.z1),q(t.x1,y,t.z1),q(t.x0,y,t.z1)],'#172b2d');
   polygon([q(t.x0,0,t.z0),q(t.x0,0,t.z1),q(t.x0,y,t.z1),q(t.x0,y,t.z0)],'#355f61');
   polygon([q(t.x1,0,t.z0),q(t.x1,0,t.z1),q(t.x1,y,t.z1),q(t.x1,y,t.z0)],'#355f61');
-  for(let x=-6.2;x<6.1;x+=.72)line([q(x,.026,t.z1+.035),q(x+.28,.026,t.z1+.20)],'#c6ae60',2);
-  const a=recovery.deck.angle, x0=DECK.x-DECK.halfWidth,x1=DECK.x+DECK.halfWidth;
-  const top=[deckPoint(a,0,x0),deckPoint(a,0,x1),deckPoint(a,DECK.length,x1),deckPoint(a,DECK.length,x0)];
+  for(let x=t.x0+.25;x<t.x1-.35;x+=.72)line([q(x,.026,t.z1+.035),q(x+.28,.026,t.z1+.20)],'#c6ae60',2);
+  const a=recovery.deck.angle, x0=D.x-D.halfWidth,x1=D.x+D.halfWidth;
+  const top=[deckPoint(a,0,x0,D),deckPoint(a,0,x1,D),deckPoint(a,D.length,x1,D),deckPoint(a,D.length,x0,D)];
   const low=top.map(p=>({...p,y:p.y-.09}));
   const addFace=(v,color)=>faces.push({v,color,depth:v.reduce((sum,p)=>sum+project(p,center).depth,0)/v.length});
   addFace([top[0],top[3],low[3],low[0]],'#40666b');
   addFace([top[1],top[2],low[2],low[1]],'#567c81');
   addFace([top[2],top[3],low[3],low[2]],'#4c6a69');
   addFace(top,'#afcfcb');
-  faces.push(...cuboid(HINGE,colors.static));
-  if(recovery.deck.latch)faces.push(...cuboid(LATCH,colors.joint));
-  for(const pod of recovery.pods)if(pod.status!=='lost')faces.push(...cuboid(podBox(pod),pod.status==='recovered'?cargoColors.recovered:pod.id==='cargo-direct'?cargoColors.amber:cargoColors.teal));
+  faces.push(...cuboid(sluice?recovery.layout.hinge:HINGE,colors.static));
+  if(!sluice&&recovery.deck.latch)faces.push(...cuboid(LATCH,colors.joint));
+  if(sluice){
+   const clay=['#bf8750','#78503d','#9a623e','#dcaa65'],grit=['#b39b66','#6a6744','#8b7952','#d7bc7b'];
+   for(const b of recovery.solids)faces.push(...cuboid(b,b.id==='sluice-gate'?colors.joint:b.material==='clay'?clay:b.material==='grit'?grit:colors.static));
+   for(const b of sluiceWater(recovery))faces.push(...cuboid(b,['#24788bb5','#22667d','#369ca3c4','#65d5d5e5']));
+  }
+  for(const pod of recovery.pods)if(pod.status!=='lost')faces.push(...cuboid(podBox(pod),pod.status==='recovered'?cargoColors.recovered:(pod.id==='cargo-direct'||sluice)?cargoColors.amber:cargoColors.teal));
  }
 
  for(const p of world.parts.values())if(!p.broken)faces.push(...cuboid(partBox(p),colors[p.material]));
@@ -87,14 +96,19 @@ function decorate(){
  for(const face of faces)polygon(face.v,face.color,'#20363d',1);
  if(recovery){
   label({x:0,y:.15,z:-.75},'SALVAGE TRENCH','#b4e1ca');
-  if(recovery.deck.latch)label({x:DECK.x+.24,y:.48,z:.1},'LATCH','#f5d693');
+  if(!sluice&&recovery.deck.latch)label({x:DECK.x+.24,y:.48,z:.1},'LATCH','#f5d693');
+  if(sluice){
+   label({x:2.8,y:2.65,z:.5},'HEADWATER','#92ecf0');
+   if(!recovery.open)label({x:1,y:2.3,z:1.1},'GATE','#ffdc92');
+   if(recovery.deck.latch)label({x:-2.6,y:1.45,z:.45},'CLAY FOOT','#eab87a');
+  }
   for(const pod of recovery.pods){
-   if(pod.status==='available')label({x:pod.x,y:pod.y+.46,z:pod.z},pod.id==='cargo-direct'?'AMBER':'TEAL',pod.id==='cargo-direct'?'#ffce90':'#a4eee5');
+   if(pod.status==='available')label({x:pod.x,y:pod.y+.46,z:pod.z},sluice?'COPPER':pod.id==='cargo-direct'?'AMBER':'TEAL',(sluice||pod.id==='cargo-direct')?'#ffce90':'#a4eee5');
    else if(pod.status==='recovered'){
     // Above-lip locator for an actually settled pod hidden by tall nearby scenery.
     const locator={x:pod.x,y:.12,z:pod.z};
     ring(locator,9,'#a7f0b8',2);line([locator,{...locator,y:.72}],'#a7f0b8',1,[3,3]);
-    label({...locator,y:.88},pod.id==='cargo-direct'?'AMBER IN':'TEAL IN','#c5f8cb');
+    label({...locator,y:.88},sluice?'COPPER IN':pod.id==='cargo-direct'?'AMBER IN':'TEAL IN','#c5f8cb');
    }
  }
 
@@ -107,7 +121,7 @@ function decorate(){
     id==='front'?'#ffca88':'#a8e3e9');
  }
  const left=world.parts.get('roof-left');
- if(practice&&!left.broken&&!left.settled)label({x:-3.55,y:left.box.max.y+left.offset+1.06,z:1.3},'WEST SPAN','#ffd394');
+ if(practice&&left&&!left.broken&&!left.settled)label({x:-3.55,y:left.box.max.y+left.offset+1.06,z:1.3},'WEST SPAN','#ffd394');
  for(const d of world.debris){
   const s=screen(d);ctx.globalAlpha=clamp(1-d.age/6,0,1);ctx.fillStyle=colors[d.material]?.[0]??'#b5aaaa';
   ctx.fillRect(s.x-3,s.y-3,Math.max(2,d.size*42*viewZoom()),Math.max(2,d.size*42*viewZoom()));ctx.globalAlpha=1;
@@ -150,7 +164,7 @@ function paint(){
   line(short,'#ffc981bb',2,[6,5]);
   const end=shown.impact?.point;
   if(end){
-   const color=(world.parts.has(shown.impact.id)||['cargo-direct','cargo-deck','cargo-latch'].includes(shown.impact.id))?'#95edb5':'#fb927e';
+   const color=(world.parts.has(shown.impact.id)||['cargo-direct','cargo-deck','cargo-latch','sluice-cargo','sluice-gate'].includes(shown.impact.id))?'#95edb5':'#fb927e';
    ring({x:end.x,y:.045,z:end.z},12,color,2.5);
    const s=screen(end);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x,s.y,8,0,Math.PI*2);ctx.stroke();
    const ground=screen({x:end.x,y:0,z:end.z});
@@ -176,7 +190,7 @@ function paint(){
  }
 }
 function reset(){
- pointer=null;flight=null;impact=null;recovery=practice?null:createRecovery();world=recovery?.world??createDestruction();aim={...defaultTarget};power=.58;loft=32*Math.PI/180;$('#loft').value='32';$('#loft-value').textContent='32°';setupPreview();updateRecoveryUI();
+ pointer=null;flight=null;impact=null;recovery=newRecovery();world=recovery?.world??createDestruction();aim={...defaultTarget};power=.58;loft=32*Math.PI/180;$('#loft').value='32';$('#loft-value').textContent='32°';setupPreview();updateRecoveryUI();
  canvas.dataset.structure=JSON.stringify(summarize(world));
  $('#status').textContent='Ready. Pull from the launcher, aim and release.';
 }
@@ -225,7 +239,7 @@ function launch(){
 }
 function demo(id){
  if(!canFire())return;
- const solution=recovery?findRecoveryShot(recovery,id):findDemonstration(world,id);
+ const solution=sluice?findSluiceShot(recovery,id):recovery?findRecoveryShot(recovery,id):findDemonstration(world,id);
  if(!solution){$('#status').textContent='No clear trajectory to '+id+'; reset to retry.';return;}
  aim=solution.aim;power=solution.power;loft=solution.loft;
  $('#loft').value=String(Math.round(loft*180/Math.PI));
@@ -234,10 +248,16 @@ function demo(id){
  if(preview.impact?.id!==id)throw new Error('Demonstration and preview diverged');
  launch();
 }
-$('#demo-direct').addEventListener('click',()=>demo('cargo-direct'));
-$('#demo-latch').addEventListener('click',()=>demo('cargo-latch'));
+$('#demo-direct').addEventListener('click',()=>demo(sluice?'sluice-cargo':'cargo-direct'));
+$('#demo-latch').addEventListener('click',()=>demo(sluice?'sluice-gate':'cargo-latch'));
 for(const el of document.querySelectorAll('.practice-only'))el.hidden=!practice;
 for(const el of document.querySelectorAll('.recovery-only'))el.hidden=practice;
+if(sluice){
+ document.title='Spillshot · Sluice yard';$('#mode-title').textContent='THE SLUICE YARD';$('#mode-trial').textContent='Spillshot / Trial 04';
+ $('#mode-intro').textContent='Open the cistern to wash away the clay footing, or nudge the cargo directly.';
+ $('#demo-direct').textContent='Try: nudge Copper cargo';$('#demo-latch').textContent='Try: breach cistern';
+ $('#fluid-panel').hidden=false;$('#salvage-help').hidden=true;$('#sluice-help').hidden=false;
+}
 if(practice){$('#mode-title').textContent='THE BREAKING YARD';$('#mode-trial').textContent='Spillshot / Trial 02';$('#mode-intro').textContent='Fracture brittle piers, punch holes in infill and watch unsupported spans fall.';}
 $('#demo-pier').addEventListener('click',()=>demo('front'));
 $('#demo-panel').addEventListener('click',()=>demo('panel-1-1'));
@@ -253,7 +273,7 @@ $('#reset').addEventListener('click',reset);
 $('#loft').addEventListener('input',e=>{loft=Number(e.target.value)*Math.PI/180;$('#loft-value').textContent=e.target.value+'°';if(!flight)setupPreview();});
 function updateRecoveryUI(){
  if(!recovery)return;
- const s=recoverySummary(recovery);
+ const s=contractSummary();
  $('#cargo-count').textContent=s.recovered+' / '+s.total+' recovered';
  $('#shot-count').textContent=s.remaining+(s.remaining===1?' shot left':' shots left');
  $('#cargo-state').textContent=s.pods.map(p=>p.label+': '+(p.status==='available'?(p.support?'not recovered':'moving'):p.status)).join(' · ');
@@ -262,13 +282,17 @@ function updateRecoveryUI(){
   $('#result').textContent=(s.result.kind==='success'?'Yard cleared!':'Recovery failed.')+' '+s.result.recovered+'/'+s.result.total+' recovered · '+s.result.score+' points'+(s.result.saved?' · '+s.result.saved+' shot saved':'')+(s.result.lost?' · '+s.result.lost+' lost':'')+'. Retry (R).';
   $('#status').textContent=s.result.kind==='success'?'All cargo settled in the trench.':'No complete recovery. Retry to start fresh.';
  }
- for(const id of ['demo-direct','demo-latch'])$('#'+id).disabled=!canFire()||(id==='demo-direct'?s.pods[0].status!=='available':!s.deck.latch);
+ for(const id of ['demo-direct','demo-latch'])$('#'+id).disabled=!canFire()||(id==='demo-direct'?s.pods[0].status!=='available':sluice?s.fluid.open:!s.deck.latch);
+ if(sluice){
+  $('#fluid-status').textContent=(s.fluid.open?'Breached':'Sealed')+' · '+Math.round(s.fluid.total?s.fluid.escaped/s.fluid.total*100:0)+'% water outside cistern';
+  $('#foot-status').textContent=s.fluid.contacts+' bonded footing contacts · '+s.fluid.eroded+' wetted clay · '+s.fluid.slumped+' shed grains';
+ }
  canvas.dataset.recovery=JSON.stringify(s);
 }
 function frame(ms){
  const dt=Math.min(.05,Math.max(0,(ms-last)/1000));last=ms;now=ms/1000;
  const wasMoving=moving();
- if(recovery)stepRecovery(recovery,dt);else stepDestruction(world,dt);
+ if(sluice)stepSluice(recovery,dt);else if(recovery)stepRecovery(recovery,dt);else stepDestruction(world,dt);
  if(wasMoving&&!moving()){setupPreview();if(impact)$('#target').textContent=impact.label;$('#status').textContent=(impact?'Impact: '+impact.label+' · ':'')+'Structure settled. Ready for another shot.';}
  if(flight){
    flight.elapsed=Math.min(flight.path.flightTime,Math.max(0,now-flight.startedAt));
@@ -289,9 +313,10 @@ function frame(ms){
  }
  const busy=moving();
  for(const id of ['demo-pier','demo-panel','demo-joint'])$( '#'+id).disabled=!canFire();
- if(busy&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · '+(recovery?'Cargo or deck settling':'Structure settling')+' — firing temporarily held.';
+ if(busy&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · '+(sluice?'Water, clay and cargo settling':recovery?'Cargo or deck settling':'Structure settling')+' — firing temporarily held.';
  const summary=summarize(world);
- $('#structure-status').textContent='West span: '+(summary.parts['roof-left'].falling?'FALLING':summary.parts['roof-left'].settled?'LANDED':'SUPPORTED')+
+ if(sluice)$('#structure-status').textContent=recovery.deck.latch?'Deck supported by bonded clay':'Deck released · gravity hinge';
+ else $('#structure-status').textContent='West span: '+(summary.parts['roof-left'].falling?'FALLING':summary.parts['roof-left'].settled?'LANDED':'SUPPORTED')+
   ' · East span: '+(summary.parts['roof-right'].falling?'FALLING':summary.parts['roof-right'].settled?'LANDED':'SUPPORTED')+
   ' · debris '+summary.debris;
  canvas.dataset.structure=JSON.stringify(summary);

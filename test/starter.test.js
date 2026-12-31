@@ -17,7 +17,7 @@ test('starter and small engine lab are served with shader/worker dependencies', 
   const lab = await fetch(base+'/engine-lab.html?map=classic&sim=js');
   assert.equal(lab.status,200);
   assert.match(await lab.text(),/id="quarry"/);
-  for (const name of ['app.js','render.js','webgpu.js','worker.js','world-worker.js','vox-kernel.wasm']) {
+  for (const name of ['app.js','game.js','sluice.js','sim.js','render.js','webgpu.js','worker.js','world-worker.js','vox-kernel.wasm']) {
     const resource = await fetch(base+'/src/'+name);
     assert.equal(resource.status,200,name);
     assert.match(resource.headers.get('content-type'),/javascript|wasm/);
