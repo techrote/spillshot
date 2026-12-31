@@ -2,7 +2,7 @@
 import {BOARD,LAUNCHER, sampleTrace} from './shot.js';
 import {partBox,STATIC_OBSTACLES} from './destruction.js';
 import {podBox,deckPoint,DECK,TRENCH,HINGE,LATCH} from './salvage.js';
-import {sluiceWater,SLUICE_DECK,SLUICE_TRENCH} from './sluice.js';
+import {sluiceWaterVolume,SLUICE_DECK,SLUICE_TRENCH} from './sluice.js';
 const palette={brittle:'#e5a561',steel:'#88adba',infill:'#cbbb90',joint:'#e4c77b',static:'#667e82',clay:'#b98152',grit:'#b3a175',amber:'#e18b40',teal:'#46bdc2',recovered:'#67b87d',water:'#42a6af',base:'#364d53',floor:'#657c79',trench:'#345558',launcher:'#f2b15c'};
 const v=(x,y,z)=>({x,y,z});
 const box=(x,y,z,X,Y,Z)=>({min:v(x,y,z),max:v(X,Y,Z)});
@@ -32,7 +32,7 @@ export function sceneSnapshot({world,recovery,sluice,custom,preview,flight,colli
    solids.push({id:'deck-visible',material:'steel',color:palette.steel,corners:[...bottom,...top]});
   }
   for(const p of recovery.pods)if(p.status!=='lost')push(p.id,podBox(p),p.status==='recovered'?'recovered':p===recovery.pods[0]?'amber':'teal');
-  if(sluice)for(const [i,b] of sluiceWater(recovery).entries())push('water-'+i,b,'water');
+  if(sluice)for(const b of sluiceWaterVolume(recovery))push(b.id,b,'water',{boundaryFaces:b.boundaryFaces});
  }
  for(const [i,b] of world.debris.entries())push('debris-'+i,box(b.x-b.size/2,b.y-b.size/2,b.z-b.size/2,b.x+b.size/2,b.y+b.size/2,b.z+b.size/2),b.material);
  push('launcher-plinth',box(-.58,-.35,6.35,.58,.15,7.65),'base');

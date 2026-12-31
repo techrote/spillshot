@@ -17,15 +17,20 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
  for(const b of scene.solids){
   const v=corners(b),wet=b.material==='water';
   const dest=wet&&translucent?liquid:solids;
-  faces.forEach((f,i)=>{
-   const color=lighting?shadeFace(rgb(b.color),faceNormal(f.map(j=>v[j])),lighting,functional.has(b.material)):rgb(b.color,shades[i]);
+  // Ordinary solids and standalone legacy water boxes keep all six faces.
+  // A live sluice voxel supplies only its true exposed boundary; the side
+  // interval is clipped against its neighbour's fractional fill.
+  const boundary=wet&&Array.isArray(b.boundaryFaces)?b.boundaryFaces:faces.map((_,face)=>({face}));
+  for(const {face:i,minY} of boundary){
+   const f=faces[i],points=f.map(j=>i>=2&&minY!==undefined?{...v[j],y:Math.max(v[j].y,minY)}:v[j]);
+   const color=lighting?shadeFace(rgb(b.color),faceNormal(points),lighting,functional.has(b.material)):rgb(b.color,shades[i]);
    if(lighting)litFaces++;
    // Only the surface of a live fill cell can receive wave-band shading.
    const water=wet&&i===1&&optics?1:0;
    wetFaces+=water;
    if(wet&&translucent)waterFaces++;
-   for(const index of [0,1,2,0,2,3])append(dest,v[f[index]],color,water);
-  });
+   for(const index of [0,1,2,0,2,3])append(dest,points[index],color,water);
+  }
   // Top seams of adjacent liquid cells would form an artificial wire grid.
   if(outlines&&!wet)for(const [a,z] of edgePairs){const edge=rgb(b.color,.36);append(lines,v[a],edge);append(lines,v[z],edge);}
  }
