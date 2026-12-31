@@ -97,3 +97,27 @@ workspace reset, so the new browser scenario has **not been executed**
 and the DOM check is not a visual or human play claim. Next: actual
 browser qualification when available, then issue #5: authored stage picker
 and a substantial varied stage set, preserve the complete dry/wet loops.
+
+## 2026-12-31 05:16 — Issue #5 campaign checkpoint
+The three existing solver-backed yards now have an explicit registry and
+stage picker. The existing dry salvage and wet sluice contracts are unchanged;
+unlimited practice remains selectable and never awards progression. A
+separate three-shot Breaking Yard contract asks for a physically settled west
+span in the lower yard while preserving the east bay. The physically valid
+0.2-unit landing on an intact joint qualifies; the joint-only high landing
+does not. Real misses use the three-shot budget; retry restores the original
+world without erasing earned scores. Successful contracts record best score
+and shots locally; failed or worse attempts cannot replace them, and blocked
+storage safely falls back to in-memory state. Next-stage links appear only
+after a genuine win. All three yards are available without a lock.
+
+Tests: 59 Node tests (55 retained, 4 new), unchanged 7-fixture donor
+Wasm/JS comparison, including exact retained Sluice state and DOM smoke.
+The new tests cover real tower ballistic fracture and settling, failure
+without progress, best-score validation and UI selection/next-stage/retry.
+Extended the browser suite with campaign selection, true structural outcome
+and cross-stage persistence. Cloud Chromium wrapper points at a missing
+executable, so real browser acceptance is not claimed from the Node checks.
+No dependencies added. Next: actual browser qualification and a deliberately
+different authored geometry with explicit stage-data adapters; this is not
+yet a generic arbitrary-layout editor or six-to-eight stage campaign.

@@ -9,13 +9,16 @@
 <body>
 <main>
 <header><div><p class="eyebrow" id="mode-trial">Spillshot / Trial 03</p><h1 id="mode-title">THE SALVAGE YARD</h1><p class="intro" id="mode-intro">Nudge cargo or release the tilting deck. Recover both pods in three shots.</p></div><a href="./engine-lab.html?map=classic&amp;sim=js">VoxelSand donor lab ↗</a></header>
+<nav class="campaign" aria-label="Campaign stages"><label for="level-picker">Choose a yard</label>
+<select id="level-picker"><option value="tower">01 · Breaking Yard</option><option value="salvage">02 · Salvage Yard</option><option value="sluice">03 · Sluice Yard</option><option value="practice">Unlimited structural practice</option></select>
+<span id="campaign-progress" aria-label="Local best scores"></span><a id="next-stage" hidden>Next yard ↗</a></nav>
 <section class="layout">
 <div class="game-wrap">
 <canvas id="yard" role="img" aria-label="Fixed isometric industrial yard. Pull away from the launcher to aim and release to fire." tabindex="0"></canvas>
 <div class="viewport-note">FIXED ORTHOGRAPHIC · NO CAMERA ORBIT</div>
 </div>
 <aside>
-<button id="reset" type="button">Retry / reset (R)</button>
+<div class="panel" id="tower-panel" hidden><span class="eyebrow">STRUCTURAL CONTRACT</span><p id="tower-shots"></p><p id="tower-result" role="status" aria-live="polite" hidden></p><small>Drop the west span to the lower yard while the east remains supported. A joint-only drop that rests on the pier is not enough.</small></div><button id="reset" type="button">Retry / reset (R)</button>
 <div class="panel recovery-only"><span class="eyebrow">SALVAGE CONTRACT</span><strong id="cargo-count">0 / 2 recovered</strong><p id="shot-count">3 shots left</p><p id="cargo-state"></p><p id="result" role="status" aria-live="polite" hidden></p><div class="example-actions"><button id="demo-direct" type="button">Try: nudge Amber cargo</button><button id="demo-latch" type="button">Try: release Teal deck</button></div><small>Optional hints fire the same real shot as drag-to-aim. Only settled cargo earns credit.</small></div><div class="panel" id="fluid-panel" hidden><span class="eyebrow">WATER &amp; FOOTING</span><p id="fluid-status"></p><small id="foot-status"></small></div><div class="panel"><span class="eyebrow">TARGET</span><strong id="target">No shot yet</strong><p id="status" aria-live="polite">Drag from the launcher to a target, then release.</p></div>
 <div class="panel"><label for="loft">Launch elevation <output id="loft-value">32°</output></label><input id="loft" type="range" min="15" max="75" value="32"><small>Change elevation to clear the front wall.</small></div>
 <div class="panel"><span class="eyebrow">STRUCTURAL INTEGRITY</span><p id="structure-status">Both spans supported</p><div class="example-actions practice-only"><button id="demo-pier" type="button">Demo: drop west span</button><button id="demo-panel" type="button">Demo: local infill hole</button><button id="demo-joint" type="button">Demo: shear west joint</button></div><small class="practice-only">Demonstrations launch genuine ballistic shots; they do not trigger scripted collapse.</small></div>

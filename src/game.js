@@ -1,18 +1,23 @@
 import {BOARD,LAUNCHER,GRAVITY,CAMERA,project,groundFromScreen,aimAt,trace,sampleTrace} from './shot.js';
 import {createDestruction,getColliders,STATIC_OBSTACLES,partBox,applyImpact,stepDestruction,summarize,findDemonstration,structureMoving} from './destruction.js';
-import {createRecovery,recoveryColliders,beginRecoveryShot,resolveRecoveryShot,stepRecovery,recoverySummary,recoveryMoving,canLaunch,findRecoveryShot,podBox,deckPoint,DECK,HINGE,LATCH,TRENCH} from './salvage.js';
-import {createSluice,stepSluice,sluiceSummary,sluiceWater,findSluiceShot,SLUICE_DECK,SLUICE_TRENCH} from './sluice.js';
+import {recoveryColliders,beginRecoveryShot,resolveRecoveryShot,stepRecovery,recoverySummary,recoveryMoving,canLaunch,findRecoveryShot,podBox,deckPoint,DECK,HINGE,LATCH,TRENCH} from './salvage.js';
+import {stepSluice,sluiceSummary,sluiceWater,findSluiceShot,SLUICE_DECK,SLUICE_TRENCH} from './sluice.js';
+import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult} from './campaign.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
 const mode=new URLSearchParams(location.search).get('mode');
-const practice=mode==='practice',sluice=mode==='sluice';
-const newRecovery=()=>practice?null:sluice?createSluice():createRecovery();
+const tower=mode==='tower',practice=mode==='practice'||tower,sluice=mode==='sluice';
+const activeStage=stageFor(mode);
+const newRecovery=()=>practice?null:activeStage.create();
+let towerShots=0,towerOutcome=null;
+let storage;try{storage=window.localStorage;}catch{}
+let records=readProgress(storage);
 const contractSummary=()=>sluice?sluiceSummary(recovery):recoverySummary(recovery);
 let recovery=newRecovery(),world=recovery?.world??createDestruction();
 const colliders=()=>recovery?recoveryColliders(recovery):getColliders(world);
 const moving=()=>recovery?recoveryMoving(recovery):structureMoving(world);
-const canFire=()=>!flight&&(recovery?canLaunch(recovery):!structureMoving(world));
+const canFire=()=>!flight&&(!tower||(!towerOutcome&&towerShots<3))&&(recovery?canLaunch(recovery):!structureMoving(world));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DRAG_THRESHOLD=8; // CSS pixels, independent of device pixel ratio.
 const defaultTarget={x:-3,z:1.5};
@@ -138,7 +143,7 @@ function setupPreview(){
  canvas.dataset.heading=JSON.stringify([v.x/h,v.z/h]);
  $('#power').style.width=Math.round(power*100)+'%';
  $('#power-text').textContent=Math.round(power*100)+'% · pull-back charge';
- if(!flight&&!(recovery?.result)){
+ if(!flight&&!(recovery?.result)&&!towerOutcome){
    const hit=preview.impact;
    $('#target').textContent=hit?.label??'No impact';
    $('#status').textContent=pointer?.armed?'Release to fire · '+(hit?.id??'miss'):pointer?'Pull back to arm':'Drag from the launcher to aim; release to fire.';
@@ -190,7 +195,7 @@ function paint(){
  }
 }
 function reset(){
- pointer=null;flight=null;impact=null;recovery=newRecovery();world=recovery?.world??createDestruction();aim={...defaultTarget};power=.58;loft=32*Math.PI/180;$('#loft').value='32';$('#loft-value').textContent='32°';setupPreview();updateRecoveryUI();
+ pointer=null;flight=null;impact=null;towerShots=0;towerOutcome=null;recovery=newRecovery();world=recovery?.world??createDestruction();aim={...defaultTarget};power=.58;loft=32*Math.PI/180;$('#loft').value='32';$('#loft-value').textContent='32°';setupPreview();updateRecoveryUI();campaignUI();
  canvas.dataset.structure=JSON.stringify(summarize(world));
  $('#status').textContent='Ready. Pull from the launcher, aim and release.';
 }
@@ -232,6 +237,7 @@ function release(e){
 function launch(){
  if(!canFire())return;
  if(recovery&&!beginRecoveryShot(recovery))return;
+ if(tower)towerShots++;
  flight={path:preview,velocity:aimAt(aim,power,loft).velocity,elapsed:0,startedAt:performance.now()/1000};
  updateRecoveryUI();
  $('#target').textContent='In flight';
@@ -259,6 +265,36 @@ if(sluice){
  $('#fluid-panel').hidden=false;$('#salvage-help').hidden=true;$('#sluice-help').hidden=false;
 }
 if(practice){$('#mode-title').textContent='THE BREAKING YARD';$('#mode-trial').textContent='Spillshot / Trial 02';$('#mode-intro').textContent='Fracture brittle piers, punch holes in infill and watch unsupported spans fall.';}
+// Unlike unlimited structural practice, Tower has a three-shot contract.
+if(tower){
+ $('#mode-intro').textContent=activeStage.brief;
+ $('#mode-trial').textContent='Spillshot / Campaign 01';
+ $('#tower-panel').hidden=false;
+}
+const picker=$('#level-picker');
+picker.value=mode==='practice'?'practice':activeStage.id;
+picker.addEventListener('change',()=>{location.href=picker.value==='practice'?'?mode=practice':stageURL(picker.value);});
+function campaignUI(){
+ if(tower&&!flight&&!towerOutcome)towerOutcome=towerResult(world,towerShots);
+ const result=tower?towerOutcome:recovery?.result;
+ if(tower){
+  $('#tower-shots').textContent=(3-towerShots)+' / 3 shots left';
+  $('#tower-result').hidden=!towerOutcome;
+  if(towerOutcome){
+   $('#tower-result').textContent=(towerOutcome.kind==='success'?'West landed; east intact! ':'Contract failed. ')+towerOutcome.score+' points. Retry (R).';
+   $('#status').textContent=towerOutcome.kind==='success'?'West span settled at the lower yard. Choose the next yard or retry.':'Contract failed. Retry the yard.';
+  }
+ }
+ const previous=records;
+ if(mode!=='practice')records=recordResult(records,activeStage.id,result,storage);
+ if(previous!==records||!$('#campaign-progress').textContent){
+  $('#campaign-progress').textContent=STAGES.map(stage=>records[stage.id]?stage.name+': '+records[stage.id].score+' pts / '+records[stage.id].shots+' shot'+(records[stage.id].shots===1?'':'s'):stage.name+': not cleared').join(' | ');
+ }
+ const next=mode==='practice'?null:nextStage(activeStage.id);
+ $('#next-stage').hidden=!(next&&result?.kind==='success');
+ if(next){$('#next-stage').href=stageURL(next.id);$('#next-stage').textContent='Next: '+next.name+' ↗';}
+ canvas.dataset.campaign=JSON.stringify({active:mode==='practice'?'practice':activeStage.id,records,towerShots:tower?towerShots:undefined,towerOutcome:tower?towerOutcome:undefined});
+}
 $('#demo-pier').addEventListener('click',()=>demo('front'));
 $('#demo-panel').addEventListener('click',()=>demo('panel-1-1'));
 $('#demo-joint').addEventListener('click',()=>demo('west-joint'));
@@ -320,7 +356,7 @@ function frame(ms){
   ' · East span: '+(summary.parts['roof-right'].falling?'FALLING':summary.parts['roof-right'].settled?'LANDED':'SUPPORTED')+
   ' · debris '+summary.debris;
  canvas.dataset.structure=JSON.stringify(summary);
- updateRecoveryUI();
+ updateRecoveryUI();campaignUI();
  paint();canvas.dataset.ready='true';requestAnimationFrame(frame);
 }
 reset();requestAnimationFrame(frame);

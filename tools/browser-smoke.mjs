@@ -314,6 +314,17 @@ try{
  assert.equal(dryWin.fluid.contacts,2);assert.equal(dryWin.fluid.gateCells,15);
  await writeFile('artifacts/sluice-direct-success.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
  console.log('PASS sluice ordinary pointer gate, actual water/footing chain, scored recovery, retry and dry direct alternative');
+ // Campaign selection, scored one-shot structural stage and persistent local records.
+ await evaluate('const p=document.querySelector("#level-picker");p.value="tower";p.dispatchEvent(new Event("change"));');
+ await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&JSON.parse(document.querySelector("#yard").dataset.campaign).active==="tower"'),'tower selected');
+ await evaluate('document.querySelector("#demo-pier").click()');
+ await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.campaign).towerOutcome?.kind==="success"'),'tower settles',12000);
+ const campaign=await evaluate('JSON.parse(document.querySelector("#yard").dataset.campaign)');
+ assert.equal(campaign.records.tower.score,150);assert.equal(campaign.records.salvage.score,225);assert.equal(campaign.records.sluice.score,150);
+ await evaluate('document.querySelector("#next-stage").click()');
+ await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&JSON.parse(document.querySelector("#yard").dataset.campaign).active==="salvage"'),'next yard selected');
+ assert.equal(await evaluate('JSON.parse(document.querySelector("#yard").dataset.campaign).records.tower.score'),150);
+ console.log('PASS campaign picker, structural result, next stage, persistent bests');
  required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
  console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
 }finally{
