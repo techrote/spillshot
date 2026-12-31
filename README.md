@@ -95,3 +95,30 @@ does not yet support arbitrary geometry, launcher locations or objectives.
 Add matching selector entry and objective handling, simulated positive and
 negative controls, and browser smoke coverage. Start with a small authored
 world rather than expanding the donor lab or duplicating a stage.
+
+## Private offline evaluator
+
+Extract a complete source ZIP into its own folder. Node.js 20+ and a modern
+browser must already be installed; nothing is downloaded or installed by
+the evaluator. On Windows double-click **Open Spillshot.cmd**, or on any
+platform run `node tools/open-evaluator.mjs`. Keep the terminal open while
+playing; Ctrl+C stops the localhost server. The launcher opens only the
+server it started, never a different checkout already occupying its port.
+If the default port 41877 is occupied, close the other server or pass an
+alternate port (e.g. `node tools/open-evaluator.mjs 41911`). The manual
+`--no-open` option prints the same local URL without opening a browser.
+
+Choose any of the eight numbered campaign yards in the picker; use the
+unlimited practice mode to experiment without scoring. Browser bests are
+stored locally, per browser profile and address (including the port), so use
+the same address for repeat sessions. No account, remote scores, network
+access, npm install or build step is required. The separate donor lab opens
+from the game header. The package includes the existing donor attribution
+and source; the local game isn't a public release.
+
+To reproduce an exact committed source evaluator, run
+`git archive --format=zip --prefix=Spillshot/ -o Spillshot.zip COMMIT_SHA`
+in a full source checkout. Record the commit and tree
+(`git rev-parse COMMIT_SHA^{tree}`) and archive SHA-256. No generated build,
+dependency cache, or browser save is included. This package is a portable
+source evaluator, not a bundled Node.js/browser installer.
