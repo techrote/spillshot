@@ -47,3 +47,18 @@ test('budget failures: three solid or empty shots never score phantom recovery',
  for(const d of DRY_YARDS){const g=createAuthoredYard(d);for(let i=0;i<3;i++){assert.ok(beginRecoveryShot(g));resolveRecoveryShot(g,null,{x:0,y:0,z:0});stepRecovery(g,1/120);}
  assert.equal(g.result.kind,'failed');assert.equal(g.result.score,0);assert.equal(g.pods.every(p=>p.status==='available'),true);}
 });
+
+test('Baffle Run needs two actual screen impacts before an ordinary ground-level cargo transfer',()=>{
+ const d=DRY_YARDS[2],g=createAuthoredYard(d),initial=recoverySummary(g),target=d.aimHints['baffle-amber'];
+ const trajectory=()=>trace(aimAt({x:target[0],z:target[1]},target[2],target[3]*Math.PI/180).velocity,{obstacles:recoveryColliders(g),ground:false});
+ for(let i=0;i<240;i++)stepRecovery(g,1/120);assert.deepEqual(recoverySummary(g),initial);
+ assert.equal(trajectory().impact.id,'baffle-screen');
+ shot(g,'baffle-screen');settle(g);assert.equal(g.world.parts.get('baffle-screen').hp,1);assert.equal(trajectory().impact.id,'baffle-screen');assert.deepEqual(g.pods,initial.pods);
+ shot(g,'baffle-screen');settle(g);assert.equal(g.world.parts.get('baffle-screen').broken,true);assert.equal(trajectory().impact.id,'baffle-amber');assert.deepEqual(g.pods,initial.pods);
+ shot(g,'baffle-amber');settle(g);assert.equal(g.result.score,100);assert.equal(g.result.kind,'success');assert.equal(g.result.shots,3);assert.equal(g.pods[0].y,d.trench.floor+POD_RADIUS);
+ assert.deepEqual(g.events.filter(e=>e.type==='nudge').map(e=>e.id),['baffle-amber']);
+ assert.equal(g.world.parts.get('baffle-back').hp,4);
+ const negative=createAuthoredYard(d);shot(negative,'baffle-screen');settle(negative);
+ for(let i=0;i<2;i++){assert.ok(beginRecoveryShot(negative));resolveRecoveryShot(negative,null,{x:0,y:0,z:0});stepRecovery(negative,1/120);}
+ assert.equal(negative.result.kind,'failed');assert.equal(negative.result.recovered,0);assert.equal(negative.world.parts.get('baffle-screen').hp,1);
+});

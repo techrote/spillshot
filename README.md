@@ -73,18 +73,18 @@ the same score and retry controls, and exact authored reset. The dry yard and
 `?mode=practice` remain available. The small grid uses the original JS donor
 transport and edits rather than a giant second quarry or a timed event.
 
-### Five-yard campaign (issue #5)
+### Six-yard campaign (issue #5)
 Choose a yard with the selector above the canvas: **Breaking Yard** (separate
 three-shot structural contract), **Salvage Yard** (the retained default),
 **Sluice Yard** (the retained wet contract), **Twin Lock** (two breakable locks
-on a shared deck), **Drop Gantry** (two independent gravity drops), or the unlimited structural
+on a shared deck), **Drop Gantry** (two independent gravity drops), **Baffle Run** (reinforced screen then horizontal cargo transfer), or the unlimited structural
 practice sandbox. Every yard is selectable immediately. A successful
 contract enables the next yard; your best score and shot count stay on this
 browser, including across retries and reloads. Practice and failed attempts
 do not award progression. If browser storage is unavailable, the game still
 runs and tracks bests in memory for that page.
 
-Stage registration is in `src/campaign.js`. Two new dry stages share the
+Stage registration is in `src/campaign.js`. Three new dry stages share the
 validated data-only definitions and factory in `src/yard-data.js`; they have
 independent editable boxes, cargo and trench geometry, an optional hinge/
 deck, finite health, lock references, and at most two cargo pods. Existing

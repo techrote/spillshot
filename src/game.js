@@ -109,7 +109,7 @@ function decorate(){
    if(!recovery.open)label({x:1,y:2.3,z:1.1},'GATE','#ffdc92');
    if(recovery.deck.latch)label({x:-2.6,y:1.45,z:.45},'CLAY FOOT','#eab87a');
   }
-  if(custom)for(const id of custom.hints){const p=world.parts.get(id);if(!p.broken){const b=partBox(p);label({x:(b.min.x+b.max.x)/2,y:b.max.y+.24,z:b.max.z},p.label.toUpperCase(),'#ffdc92');}}
+  if(custom)for(const id of custom.hints){const p=world.parts.get(id);if(p&&!p.broken){const b=partBox(p);label({x:(b.min.x+b.max.x)/2,y:b.max.y+.24,z:b.max.z},p.label.toUpperCase(),'#ffdc92');}}
   for(const pod of recovery.pods){
    if(pod.status==='available')label({x:pod.x,y:pod.y+.46,z:pod.z},custom?pod.label.toUpperCase():sluice?'COPPER':pod.id==='cargo-direct'?'AMBER':'TEAL',pod===recovery.pods[0]?'#ffce90':'#a4eee5');
    else if(pod.status==='recovered'){
@@ -270,7 +270,7 @@ if(sluice){
 if(custom){
  document.title='Spillshot · '+custom.name;$('#mode-title').textContent=custom.title;$('#mode-trial').textContent='Spillshot / Campaign '+custom.name.slice(0,2);
  $('#mode-intro').textContent=custom.brief;$('#salvage-help').textContent=custom.help+' Three shots. Retry (R) restores every object.';
- for(const [i,id] of custom.hints.entries())$(i===0?'#demo-direct':'#demo-latch').textContent='Try: break '+world.parts.get(id).label;
+ for(const [i,id] of custom.hints.entries()){const part=world.parts.get(id),pod=recovery.pods.find(p=>p.id===id);$(i===0?'#demo-direct':'#demo-latch').textContent=part?'Try: break '+part.label:'Try: nudge '+pod.label;}
 }
 if(practice){$('#mode-title').textContent='THE BREAKING YARD';$('#mode-trial').textContent='Spillshot / Trial 02';$('#mode-intro').textContent='Fracture brittle piers, punch holes in infill and watch unsupported spans fall.';}
 // Unlike unlimited structural practice, Tower has a three-shot contract.
@@ -326,7 +326,7 @@ function updateRecoveryUI(){
   $('#result').textContent=(s.result.kind==='success'?'Yard cleared!':'Recovery failed.')+' '+s.result.recovered+'/'+s.result.total+' recovered · '+s.result.score+' points'+(s.result.saved?' · '+s.result.saved+' shot saved':'')+(s.result.lost?' · '+s.result.lost+' lost':'')+'. Retry (R).';
   $('#status').textContent=s.result.kind==='success'?'All cargo settled in the trench.':'No complete recovery. Retry to start fresh.';
  }
- for(const [i,id] of ['demo-direct','demo-latch'].entries())$('#'+id).disabled=!canFire()||(custom?world.parts.get(custom.hints[i]).broken:id==='demo-direct'?s.pods[0].status!=='available':sluice?s.fluid.open:!s.deck.latch);
+ for(const [i,id] of ['demo-direct','demo-latch'].entries())$('#'+id).disabled=!canFire()||(custom?(world.parts.has(custom.hints[i])?world.parts.get(custom.hints[i]).broken:s.pods.find(p=>p.id===custom.hints[i]).status!=='available'):id==='demo-direct'?s.pods[0].status!=='available':sluice?s.fluid.open:!s.deck.latch);
  if(sluice){
   $('#fluid-status').textContent=(s.fluid.open?'Breached':'Sealed')+' · '+Math.round(s.fluid.total?s.fluid.escaped/s.fluid.total*100:0)+'% water outside cistern';
   $('#foot-status').textContent=s.fluid.contacts+' bonded footing contacts · '+s.fluid.eroded+' wetted clay · '+s.fluid.slumped+' shed grains';
@@ -359,7 +359,7 @@ function frame(ms){
  for(const id of ['demo-pier','demo-panel','demo-joint'])$( '#'+id).disabled=!canFire();
  if(busy&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · '+(sluice?'Water, clay and cargo settling':recovery?'Cargo or deck settling':'Structure settling')+' — firing temporarily held.';
  const summary=summarize(world);
- if(custom)$('#structure-status').textContent=custom.hints.map(id=>world.parts.get(id).label+': '+(world.parts.get(id).broken?'FRACTURED':'INTACT')).join(' · ')+(custom.deck?' · '+(recovery.deck.latch?'Deck supported':'Deck released'):' · Gravity drop');
+ if(custom)$('#structure-status').textContent=custom.hints.map(id=>{const p=world.parts.get(id);return p?p.label+': '+(p.broken?'FRACTURED':p.hp+' HP'):recovery.pods.find(p=>p.id===id).label+': '+recovery.pods.find(p=>p.id===id).status.toUpperCase();}).join(' · ')+(custom.deck?' · '+(recovery.deck.latch?'Deck supported':'Deck released'):custom.cargo.some(p=>p.support==='ground')?' · Ground transfer':' · Gravity drop');
  else if(sluice)$('#structure-status').textContent=recovery.deck.latch?'Deck supported by bonded clay':'Deck released · gravity hinge';
  else $('#structure-status').textContent='West span: '+(summary.parts['roof-left'].falling?'FALLING':summary.parts['roof-left'].settled?'LANDED':'SUPPORTED')+
   ' · East span: '+(summary.parts['roof-right'].falling?'FALLING':summary.parts['roof-right'].settled?'LANDED':'SUPPORTED')+

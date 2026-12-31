@@ -24,7 +24,15 @@ export const DRY_YARDS=Object.freeze([
  box('gantry-frame-east','East gantry column','steel',4,[3.05,0,-1.4],[3.5,3.5,.4]),
  box('gantry-crown','Gantry header','steel',4,[-3.5,3.4,-1.4],[3.5,3.65,.4])],
  cargo:[cargo('gantry-amber','Amber',-1.50,1.72+POD_RADIUS,-.10,'solid'),cargo('gantry-teal','Teal',1.52,2.4+POD_RADIUS,-.85,'solid')],
- hints:['gantry-west','gantry-east'],aimHints:{'gantry-west':[-1.475,.48,.56,15],'gantry-east':[1.525,-.25,.94,15]}}
+ hints:['gantry-west','gantry-east'],aimHints:{'gantry-west':[-1.475,.48,.56,15],'gantry-east':[1.525,-.25,.94,15]}},
+ {id:'baffle-run',name:'06 · Baffle Run',title:'THE BAFFLE RUN',brief:'Crack the reinforced screen, then nudge the stranded pod into its basin.',help:'The screen takes two impacts; it does not support the cargo. Clear the low approach, then send the pod across the lip.',
+ trench:{x0:-1.8,x1:1.8,z0:-2.7,z1:.9,floor:-.65},deck:null,hinge:null,locks:[],
+ solids:[box('baffle-screen','Reinforced screen','infill',2,[-.92,0,2.05],[.92,2.2,2.42]),
+ box('baffle-west','West guide','steel',4,[-2.2,0,-2.85],[-1.85,.85,2.45]),box('baffle-east','East guide','steel',4,[1.85,0,-2.85],[2.2,.85,2.45]),
+ box('baffle-back','End stop','steel',4,[-2.2,0,-3.2],[2.2,1.15,-2.85])],
+ cargo:[cargo('baffle-amber','Amber',0,POD_RADIUS,1.5,'ground')],
+ hints:['baffle-screen','baffle-amber'],aimHints:{'baffle-screen':[0,2.42,.18,15],'baffle-amber':[0,1.72,.18,15]}}
+
 ]);
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const inBoard=(x,z)=>Math.abs(x)<=BOARD.width/2&&Math.abs(z)<=BOARD.depth/2;
@@ -50,7 +58,7 @@ export function validateYard(d){
   if(p.support==='ground'&&(Math.abs(p.y-POD_RADIUS)>1e-6||(p.x>=t.x0&&p.x<=t.x1&&p.z>=t.z0&&p.z<=t.z1)))err('invalid ground cargo');
   ids.add(p.id);
  }
- if(d.hints.length!==2||new Set(d.hints).size!==2||!d.hints.every(id=>d.solids.some(b=>b.id===id)))err('invalid hints');
+ if(d.hints.length!==2||new Set(d.hints).size!==2||!d.hints.every(id=>d.solids.some(b=>b.id===id)||d.cargo.some(p=>p.id===id)))err('invalid hints');
  if(d.aimHints&&(!Object.entries(d.aimHints).every(([id,a])=>d.hints.includes(id)&&Array.isArray(a)&&a.length===4&&a.every(finite)&&inBoard(a[0],a[1])&&a[2]>=.12&&a[2]<=1&&a[3]>=15&&a[3]<=75)))err('invalid aim hint');
  return d;
 }

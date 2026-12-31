@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult,RECORD_KEY} from '../src/campaign.js';
 import {createDestruction,applyImpact,stepDestruction,findDemonstration,structureMoving} from '../src/destruction.js';
 const hit=(g,id)=>{const demo=findDemonstration(g,id);assert.ok(demo);applyImpact(g,demo.path.impact);for(let n=0;structureMoving(g)&&n<600;n++)stepDestruction(g,1/60);assert.equal(structureMoving(g),false);};
-test('five stages have independently reproducible authored factories and stable URLs',()=>{
- assert.deepEqual(STAGES.map(s=>s.id),['tower','salvage','sluice','twin-lock','drop-gantry']);
+test('six stages have independently reproducible authored factories and stable URLs',()=>{
+ assert.deepEqual(STAGES.map(s=>s.id),['tower','salvage','sluice','twin-lock','drop-gantry','baffle-run']);
  assert.equal(stageFor(null).id,'salvage');
  assert.equal(stageURL('tower'),'?mode=tower');
  assert.equal(nextStage('tower').id,'salvage');
  assert.equal(nextStage('salvage').id,'sluice');
  assert.equal(nextStage('sluice').id,'twin-lock');
- assert.equal(nextStage('twin-lock').id,'drop-gantry');assert.equal(nextStage('drop-gantry'),null);
+ assert.equal(nextStage('twin-lock').id,'drop-gantry');assert.equal(nextStage('drop-gantry').id,'baffle-run');assert.equal(nextStage('baffle-run'),null);
  const [tower,salvage,sluice]=STAGES.map(s=>s.create());
  assert.equal(tower.parts.get('front').hp,1);assert.equal(salvage.pods.length,2);assert.equal(sluice.pods.length,1);
 });

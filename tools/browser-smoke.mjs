@@ -348,13 +348,38 @@ try{
  await evaluate('document.querySelector("#demo-latch").click()');
  await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'east shelf gravity recovery',12000);
  gantry=await cargoState();assert.equal(gantry.result.score,225);assert.equal(gantry.events.some(e=>e.type==='nudge'),false);
- assert.equal(await evaluate('document.querySelector("#next-stage").hidden'),true);
+ assert.equal(await evaluate('document.querySelector("#next-stage").hidden'),false);
  const expanded=await evaluate('JSON.parse(document.querySelector("#yard").dataset.campaign)');
  assert.equal(expanded.records['twin-lock'].score,225);assert.equal(expanded.records['drop-gantry'].score,225);
  await evaluate('document.querySelector("#reset").click()');
  await eventually(async()=>{const g=await cargoState();return g.remaining===3&&g.recovered===0&&!g.result?g:null},'Gantry retry');
  assert.deepEqual(await cargoState(),gantryStart);
  console.log('PASS paired lock fracture gate, actual independent gravity drops, next stage, retry and campaign records');
+ await evaluate('document.querySelector("#level-picker").value="baffle-run";document.querySelector("#level-picker").dispatchEvent(new Event("change"))');
+ await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&JSON.parse(document.querySelector("#yard").dataset.campaign).active==="baffle-run"'),'Baffle Run ready');
+ const baffleStart=await cargoState();
+ assert.equal(await evaluate('document.querySelector("#demo-latch").textContent'),'Try: nudge Amber');
+ await writeFile('artifacts/baffle-run-start.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ for(let n=1;n<=2;n++){
+  await evaluate('document.querySelector("#demo-direct").click()');
+  await eventually(async()=>{const g=await cargoState();return g.shots===n&&!g.inFlight&&!g.moving?g:null},'screen impact '+n);
+  const state=await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)');
+  assert.equal(state.parts['baffle-screen'].hp,2-n);
+  assert.equal(state.parts['baffle-screen'].broken,n===2);
+  assert.deepEqual((await cargoState()).pods,baffleStart.pods);
+ }
+ await evaluate('document.querySelector("#demo-latch").click()');
+ await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'ground cargo recovery',12000);
+ const baffle=await cargoState();assert.equal(baffle.result.score,100);assert.equal(baffle.result.shots,3);
+ assert.equal(baffle.events.filter(e=>e.type==='nudge').length,1);
+ assert.equal(await evaluate('document.querySelector("#next-stage").hidden'),true);
+ assert.equal(await evaluate('JSON.parse(document.querySelector("#yard").dataset.campaign).records["baffle-run"].score'),100);
+ await writeFile('artifacts/baffle-run-success.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#reset").click()');
+ await eventually(async()=>{const g=await cargoState();return g.remaining===3&&g.recovered===0&&!g.result?g:null},'Baffle Run retry');
+ assert.deepEqual(await cargoState(),baffleStart);
+ console.log('PASS reinforced screen dents/fracture, unchanged unsupported cargo, genuine third-shot horizontal transfer');
+
  required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
  console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
 }finally{
