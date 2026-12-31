@@ -68,7 +68,7 @@ try{
  });
  await call('Page.enable');
  await call('Runtime.enable');
- await call('Page.navigate',{url:url+'/'});
+ await call('Page.navigate',{url:url+'/?mode=practice'});
  await eventually(async()=>evaluate('document.readyState==="complete"&&document.querySelector("#yard")?.dataset.ready==="true"'),'game initialized');
  await evaluate('document.querySelector("#yard").scrollIntoView({block:"center",behavior:"instant"})');
  await sleep(70);
@@ -247,6 +247,43 @@ try{
  const jointImage=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
  await writeFile('artifacts/impact-joint-only-collapse.png',Buffer.from(jointImage.data,'base64'));
  console.log('PASS direct joint fracture releases west roof without destroying pier');
+ // Issue #3: ordinary default game mode; genuine pointer nudge then shared guided latch.
+ await call('Page.navigate',{url:url+'/'});
+ await eventually(()=>evaluate('document.querySelector("#yard")?.dataset.ready==="true"&&!!document.querySelector("#yard").dataset.recovery'),'salvage ready');
+ await evaluate('document.querySelector("#yard").scrollIntoView({block:"center"})');await sleep(90);scene=await getScene();
+ const cargoState=()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.recovery)');
+ const pristine=await cargoState();assert.equal(pristine.remaining,3);assert.equal(pristine.recovered,0);
+ const direct=await evaluate(`(async()=>{const sh=await import('/src/shot.js'),sal=await import('/src/salvage.js'),c=document.querySelector('#yard'),r=c.getBoundingClientRect(),s=sal.findRecoveryShot(sal.createRecovery(),'cargo-direct'),v=sh.aimAt(s.aim,s.power,s.loft).velocity;
+  const p=sh.project({x:v.x,y:0,z:v.z},{x:0,y:0,z:0}),n=Math.hypot(p.x,p.y),reach=s.power*r.height*.37;
+  return {dx:-p.x/n*reach,dy:-p.y/n*reach,loft:Math.round(s.loft*180/Math.PI)};})()`);
+ await evaluate(`const s=document.querySelector('#loft');s.value=${direct.loft};s.dispatchEvent(new Event('input'))`);
+ await begin(scene.x,scene.y);await move(scene.x+direct.dx,scene.y+direct.dy);
+ assert.equal((await state()).target,'Amber cargo','actual pointer preview sees cargo');
+ await end(scene.x+direct.dx,scene.y+direct.dy);
+ await eventually(async()=>{const g=await cargoState();return g.recovered===1&&!g.moving?g:null},'actual settled Amber cargo',12000);
+ assert.equal((await cargoState()).shots,1);
+ await evaluate('document.querySelector("#demo-latch").click()');
+ await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'two-shot recovery success',12000);
+ let salvage=await cargoState();
+ assert.deepEqual(salvage.result,{kind:'success',recovered:2,total:2,lost:0,shots:2,saved:1,score:225});
+ assert.match(await evaluate('document.querySelector("#result").textContent'),/225 points/);
+ await writeFile('artifacts/salvage-success.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#reset").click()');
+ await eventually(async()=>{const g=await cargoState();return g.remaining===3&&g.recovered===0&&!g.result?g:null},'retry restores budget and result');
+ assert.deepEqual(await cargoState(),pristine);
+ console.log('PASS actual pointer recovery, gravity latch route, two-shot score and full retry');
+ // Three ordinary aim gestures into empty right-of-board space; terminal failure, no score.
+ for(let i=0;i<3;i++){
+  await begin(scene.x,scene.y);await move(scene.x-50,scene.y-70);
+  assert.match((await state()).status,/Release to fire/);
+  await end(scene.x-50,scene.y-70);
+  await eventually(async()=>{const g=await cargoState();return g.shots===i+1&&!g.inFlight&&!g.moving?g:null},'miss '+(i+1),12000);
+ }
+ salvage=await cargoState();assert.equal(salvage.result?.kind,'failed');assert.equal(salvage.result?.score,0);assert.equal(salvage.remaining,0);
+ await writeFile('artifacts/salvage-failed.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
+ await evaluate('document.querySelector("#reset").click()');
+ await eventually(async()=>{const g=await cargoState();return g.remaining===3&&g.recovered===0&&!g.result?g:null},'failed retry');
+ console.log('PASS exhausted miss budget, failed result and retry');
  required(exceptions.length===0,'no uncaught browser exceptions: '+exceptions.join('; '));
  console.log('Browser acceptance passed (mouse and touch shots, touch cancel, both piers, release outside, reset).');
 }finally{

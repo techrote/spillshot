@@ -1,6 +1,6 @@
 # Spillshot
 
-An isometric destruction game in development. Drop into a small industrial diorama, aim at its weak point, and let the structure do the spectacular part. This repo is a **starter checkout**, not the finished game or a frozen design. The detailed milestones will be agreed separately.
+An isometric destruction game in development. Drop into a small industrial diorama, aim at its weak point, and let the structure do the spectacular part. This is a development build, not a finished game. Trial 03 now has a complete dry cargo contract alongside the retained structural practice yard.
 
 ## Run
 
@@ -13,7 +13,7 @@ npm run test:wasm
 npm run test:browser
 ```
 
-Open http://127.0.0.1:41877/. The landing page is the **fixed orthographic Spillshot aiming yard**. Pull back from the launcher and release to fire. Use the elevation control to clear foreground obstacles. The page links to the independently runnable **VoxelSand donor lab**, starting with the smaller Classic quarry and JS solver. Use **Breach the dam** and **Play** to see the actual reusable editing and water path. Drag to orbit. The lab camera remains perspective and does not share the fixed orthographic game camera.
+Open http://127.0.0.1:41877/. The landing page is the **fixed orthographic Salvage Yard**; add `?mode=practice` for the earlier aiming and structural practice. Pull back from the launcher and release to fire. Use the elevation control to clear foreground obstacles. The page links to the independently runnable **VoxelSand donor lab**, starting with the smaller Classic quarry and JS solver. Use **Breach the dam** and **Play** to see the actual reusable editing and water path. Drag to orbit. The lab camera remains perspective and does not share the fixed orthographic game camera.
 
 ## Starting points
 
@@ -25,7 +25,7 @@ Open http://127.0.0.1:41877/. The landing page is the **fixed orthographic Spill
 | Existing interaction integration, for reference only | `src/app.js`, `engine-lab.html` |
 | New game entry | `index.html` |
 
-Keep the donor lab working so changes to water, edits and rendering can be isolated from game changes. The first playable game scene is a small fixed isometric diorama, independent of the huge Atlas quarry map. Existing blocks and live water are useful; the donor does **not** supply throw physics, a structural support graph, loose rigid chunks, or isometric shot picking. The first gameplay slice implements its own sampled ballistic path and continuous per-step swept collision; later destruction and rigid chunk physics remain out of scope. Do not couple the game to the survey pod, Gatecrash saves, or huge-world defaults.
+Keep the donor lab working so changes to water, edits and rendering can be isolated from game changes. The first playable game scene is a small fixed isometric diorama, independent of the huge Atlas quarry map. Existing blocks and live water are useful; the donor does **not** supply throw physics, a structural support graph, loose rigid chunks, or isometric shot picking. The first gameplay slice implements its own sampled ballistic path and continuous per-step swept collision; authored local destruction and the bounded cargo physics now extend that path without a general rigid-body solver. Do not couple the game to the survey pod, Gatecrash saves, or huge-world defaults.
 
 ## Provenance
 
@@ -41,8 +41,20 @@ Run `npm run test:browser` with Chrome or Chromium installed (override `CHROME_B
 
 The yard now has a **brittle west pier**, a **steel east frame**, nine individually breakable **decorative infill tiles**, two independently supported spans and a steel rear pier. Actual swept collision identifies the first intact solid before damage is applied. Each shot affects only that part: brittle/infill pieces break on impact; steel takes four hits. Removing a foundation or directly breaking its joint severs its authored support connections. Only parts without a remaining rooted support path start falling. Their rigid box persists while falling, settles on the ground and sheds small fragments. Unconnected neighboring sections remain standing.
 
-Use **Demo: drop west span**, **Demo: local infill hole**, and **Demo: shear west joint** for repeatable real ballistic examples. They choose a physically validated trajectory, then run the same projectile and collision pipeline as mouse/touch. For manual aiming, drag from the launcher; fire more shots or press **R/Reset** to reconstruct the entire scene. The live structural status shows supported, falling and landed states.
+Open `?mode=practice`. Use **Demo: drop west span**, **Demo: local infill hole**, and **Demo: shear west joint** for repeatable real ballistic examples. They choose a physically validated trajectory, then run the same projectile and collision pipeline as mouse/touch. For manual aiming, drag from the launcher; fire more shots or press **R/Reset** to reconstruct the entire scene. The live structural status shows supported, falling and landed states.
 
 Core logic is isolated in `src/destruction.js`, with no donor lab edits or new dependencies. `npm test` includes structural graph and first-contact tests. `npm run test:browser` checks all three destructive examples in a real Chromium session and writes screenshots to `artifacts/`.
 
 Falling sections land on surviving solid tops or the ground. Firing is held while structural pieces move; cosmetic debris does not block shots. The preview refreshes once the structure settles.
+
+### Trial 03 — Salvage Yard
+The default game now gives you three shots to recover both cargo pods into the
+marked trench. Nudge Amber directly or release the hinged plank below Teal;
+gravity and physical surface contact carry the cargo. Only a fully contained,
+settled pod counts. Win with two shots for 225 points, including the saved-shot
+bonus; a bad nudge can lose a pod and misses consume the budget. Retry restores
+the entire authored start. Optional hint buttons fire the same ordinary
+ballistic shots as the pointer interface. Open `?mode=practice` for the earlier
+unlimited structural-destruction demonstrations (including the two independent
+span connections). The original VoxelSand donor lab remains independent.
+See [development checkpoint](docs/SPILLSHOT-WIP.md) for evidence and limitations.

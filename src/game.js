@@ -1,9 +1,14 @@
-import {BOARD,LAUNCHER,TARGETS,OBSTACLES,CAMERA,project,groundFromScreen,aimAt,trace,sampleTrace,lerp} from './shot.js';
+import {BOARD,LAUNCHER,GRAVITY,CAMERA,project,groundFromScreen,aimAt,trace,sampleTrace} from './shot.js';
 import {createDestruction,getColliders,STATIC_OBSTACLES,partBox,applyImpact,stepDestruction,summarize,findDemonstration,structureMoving} from './destruction.js';
+import {createRecovery,recoveryColliders,beginRecoveryShot,resolveRecoveryShot,stepRecovery,recoverySummary,recoveryMoving,canLaunch,findRecoveryShot,podBox,deckPoint,DECK,HINGE,LATCH,TRENCH} from './salvage.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
-let world=createDestruction();
+const practice=new URLSearchParams(location.search).get('mode')==='practice';
+let recovery=practice?null:createRecovery(),world=recovery?.world??createDestruction();
+const colliders=()=>recovery?recoveryColliders(recovery):getColliders(world);
+const moving=()=>recovery?recoveryMoving(recovery):structureMoving(world);
+const canFire=()=>!flight&&(recovery?canLaunch(recovery):!structureMoving(world));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DRAG_THRESHOLD=8; // CSS pixels, independent of device pixel ratio.
 const defaultTarget={x:-3,z:1.5};
@@ -41,6 +46,7 @@ const colors={brittle:['#edab60','#955c36','#ae703d','#ffc67c'],
  infill:['#d7bb82','#896b45','#bb985d','#f6dca9'],
  joint:['#f1d48f','#a57a32','#c29c52','#fff0b7'],
  static:['#697778','#3e535a','#52696c','#9eaa9f']};
+const cargoColors={amber:['#d37c3f','#7d4621','#b2642c','#ffcf85'],teal:['#55b6ba','#266975','#388f96','#b9f5eb'],recovered:['#4f9f6c','#285b4b','#387253','#acdcae']};
 const stationary=STATIC_OBSTACLES.flatMap(b=>cuboid(b,b.id==='front-wall'?['#6c8791','#435c65','#58737b','#92a7ac']:colors.static));
 function decorate(){
  const w=BOARD.width/2,d=BOARD.depth/2;
@@ -53,10 +59,47 @@ function decorate(){
   polygon([{x:b.min.x-.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.min.z-.17},{x:b.max.x+.17,y:.018,z:b.max.z+.17},{x:b.min.x-.17,y:.018,z:b.max.z+.17}],'#14272c88');
  }
  const faces=[...stationary];
+ if(recovery){
+  const t=TRENCH, y=t.floor;
+  const q=(x,y,z)=>({x,y,z});
+  polygon([q(t.x0,0,t.z0),q(t.x1,0,t.z0),q(t.x1,0,t.z1),q(t.x0,0,t.z1)],'#101e23','#91c6c0',1.5);
+  polygon([q(t.x0,y,t.z0),q(t.x1,y,t.z0),q(t.x1,y,t.z1),q(t.x0,y,t.z1)],'#24403e');
+  polygon([q(t.x0,0,t.z0),q(t.x1,0,t.z0),q(t.x1,y,t.z0),q(t.x0,y,t.z0)],'#284e50');
+  polygon([q(t.x0,0,t.z1),q(t.x1,0,t.z1),q(t.x1,y,t.z1),q(t.x0,y,t.z1)],'#172b2d');
+  polygon([q(t.x0,0,t.z0),q(t.x0,0,t.z1),q(t.x0,y,t.z1),q(t.x0,y,t.z0)],'#355f61');
+  polygon([q(t.x1,0,t.z0),q(t.x1,0,t.z1),q(t.x1,y,t.z1),q(t.x1,y,t.z0)],'#355f61');
+  for(let x=-6.2;x<6.1;x+=.72)line([q(x,.026,t.z1+.035),q(x+.28,.026,t.z1+.20)],'#c6ae60',2);
+  const a=recovery.deck.angle, x0=DECK.x-DECK.halfWidth,x1=DECK.x+DECK.halfWidth;
+  const top=[deckPoint(a,0,x0),deckPoint(a,0,x1),deckPoint(a,DECK.length,x1),deckPoint(a,DECK.length,x0)];
+  const low=top.map(p=>({...p,y:p.y-.09}));
+  const addFace=(v,color)=>faces.push({v,color,depth:v.reduce((sum,p)=>sum+project(p,center).depth,0)/v.length});
+  addFace([top[0],top[3],low[3],low[0]],'#40666b');
+  addFace([top[1],top[2],low[2],low[1]],'#567c81');
+  addFace([top[2],top[3],low[3],low[2]],'#4c6a69');
+  addFace(top,'#afcfcb');
+  faces.push(...cuboid(HINGE,colors.static));
+  if(recovery.deck.latch)faces.push(...cuboid(LATCH,colors.joint));
+  for(const pod of recovery.pods)if(pod.status!=='lost')faces.push(...cuboid(podBox(pod),pod.status==='recovered'?cargoColors.recovered:pod.id==='cargo-direct'?cargoColors.amber:cargoColors.teal));
+ }
+
  for(const p of world.parts.values())if(!p.broken)faces.push(...cuboid(partBox(p),colors[p.material]));
  faces.sort((a,b)=>b.depth-a.depth);
  for(const face of faces)polygon(face.v,face.color,'#20363d',1);
- for(const id of ['front','rear','steel']){
+ if(recovery){
+  label({x:0,y:.15,z:-.75},'SALVAGE TRENCH','#b4e1ca');
+  if(recovery.deck.latch)label({x:DECK.x+.24,y:.48,z:.1},'LATCH','#f5d693');
+  for(const pod of recovery.pods){
+   if(pod.status==='available')label({x:pod.x,y:pod.y+.46,z:pod.z},pod.id==='cargo-direct'?'AMBER':'TEAL',pod.id==='cargo-direct'?'#ffce90':'#a4eee5');
+   else if(pod.status==='recovered'){
+    // Above-lip locator for an actually settled pod hidden by tall nearby scenery.
+    const locator={x:pod.x,y:.12,z:pod.z};
+    ring(locator,9,'#a7f0b8',2);line([locator,{...locator,y:.72}],'#a7f0b8',1,[3,3]);
+    label({...locator,y:.88},pod.id==='cargo-direct'?'AMBER IN':'TEAL IN','#c5f8cb');
+   }
+ }
+
+ }
+ for(const id of (practice?['front','rear','steel']:[])){
   const p=world.parts.get(id);
   if(p.broken)continue;
   const b=partBox(p),c={x:(b.min.x+b.max.x)/2,y:b.max.y+.4,z:(b.min.z+b.max.z)/2};
@@ -64,7 +107,7 @@ function decorate(){
     id==='front'?'#ffca88':'#a8e3e9');
  }
  const left=world.parts.get('roof-left');
- if(!left.broken&&!left.settled)label({x:-3.55,y:left.box.max.y+left.offset+1.06,z:1.3},'WEST SPAN','#ffd394');
+ if(practice&&!left.broken&&!left.settled)label({x:-3.55,y:left.box.max.y+left.offset+1.06,z:1.3},'WEST SPAN','#ffd394');
  for(const d of world.debris){
   const s=screen(d);ctx.globalAlpha=clamp(1-d.age/6,0,1);ctx.fillStyle=colors[d.material]?.[0]??'#b5aaaa';
   ctx.fillRect(s.x-3,s.y-3,Math.max(2,d.size*42*viewZoom()),Math.max(2,d.size*42*viewZoom()));ctx.globalAlpha=1;
@@ -76,12 +119,12 @@ function decorate(){
 }
 function setupPreview(){
  const trajectory=aimAt(aim,power,loft);
- preview=trace(trajectory.velocity,{obstacles:getColliders(world)});
+ preview=trace(trajectory.velocity,{obstacles:colliders(),ground:practice});
  const v=trajectory.velocity, h=Math.hypot(v.x,v.z);
  canvas.dataset.heading=JSON.stringify([v.x/h,v.z/h]);
  $('#power').style.width=Math.round(power*100)+'%';
  $('#power-text').textContent=Math.round(power*100)+'% · pull-back charge';
- if(!flight){
+ if(!flight&&!(recovery?.result)){
    const hit=preview.impact;
    $('#target').textContent=hit?.label??'No impact';
    $('#status').textContent=pointer?.armed?'Release to fire · '+(hit?.id??'miss'):pointer?'Pull back to arm':'Drag from the launcher to aim; release to fire.';
@@ -107,7 +150,7 @@ function paint(){
   line(short,'#ffc981bb',2,[6,5]);
   const end=shown.impact?.point;
   if(end){
-   const color=world.parts.has(shown.impact.id)?'#95edb5':'#fb927e';
+   const color=(world.parts.has(shown.impact.id)||['cargo-direct','cargo-deck','cargo-latch'].includes(shown.impact.id))?'#95edb5':'#fb927e';
    ring({x:end.x,y:.045,z:end.z},12,color,2.5);
    const s=screen(end);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x,s.y,8,0,Math.PI*2);ctx.stroke();
    const ground=screen({x:end.x,y:0,z:end.z});
@@ -133,13 +176,13 @@ function paint(){
  }
 }
 function reset(){
- pointer=null;flight=null;impact=null;world=createDestruction();aim={...defaultTarget};power=.58;setupPreview();
+ pointer=null;flight=null;impact=null;recovery=practice?null:createRecovery();world=recovery?.world??createDestruction();aim={...defaultTarget};power=.58;loft=32*Math.PI/180;$('#loft').value='32';$('#loft-value').textContent='32°';setupPreview();updateRecoveryUI();
  canvas.dataset.structure=JSON.stringify(summarize(world));
  $('#status').textContent='Ready. Pull from the launcher, aim and release.';
 }
 function start(e){
  if(e.button!==0&&e.pointerType==='mouse')return;
- if(flight||pointer||structureMoving(world))return;
+ if(!canFire()||pointer)return;
  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*(canvas.width/r.width),y=(e.clientY-r.top)*(canvas.height/r.height);
  const s=screen(LAUNCHER);
  if(Math.hypot(x-s.x,y-s.y)>Math.max(65,Math.min(canvas.width,canvas.height)*.14))return;
@@ -173,14 +216,16 @@ function release(e){
  launch();e.preventDefault();
 }
 function launch(){
- if(flight||structureMoving(world))return;
- flight={path:preview,elapsed:0,startedAt:performance.now()/1000};
+ if(!canFire())return;
+ if(recovery&&!beginRecoveryShot(recovery))return;
+ flight={path:preview,velocity:aimAt(aim,power,loft).velocity,elapsed:0,startedAt:performance.now()/1000};
+ updateRecoveryUI();
  $('#target').textContent='In flight';
  $('#status').textContent='Shot launched; predicted first solid is '+(preview.impact?.label??'none');
 }
 function demo(id){
- if(flight||structureMoving(world))return;
- const solution=findDemonstration(world,id);
+ if(!canFire())return;
+ const solution=recovery?findRecoveryShot(recovery,id):findDemonstration(world,id);
  if(!solution){$('#status').textContent='No clear trajectory to '+id+'; reset to retry.';return;}
  aim=solution.aim;power=solution.power;loft=solution.loft;
  $('#loft').value=String(Math.round(loft*180/Math.PI));
@@ -189,6 +234,11 @@ function demo(id){
  if(preview.impact?.id!==id)throw new Error('Demonstration and preview diverged');
  launch();
 }
+$('#demo-direct').addEventListener('click',()=>demo('cargo-direct'));
+$('#demo-latch').addEventListener('click',()=>demo('cargo-latch'));
+for(const el of document.querySelectorAll('.practice-only'))el.hidden=!practice;
+for(const el of document.querySelectorAll('.recovery-only'))el.hidden=practice;
+if(practice){$('#mode-title').textContent='THE BREAKING YARD';$('#mode-trial').textContent='Spillshot / Trial 02';$('#mode-intro').textContent='Fracture brittle piers, punch holes in infill and watch unsupported spans fall.';}
 $('#demo-pier').addEventListener('click',()=>demo('front'));
 $('#demo-panel').addEventListener('click',()=>demo('panel-1-1'));
 $('#demo-joint').addEventListener('click',()=>demo('west-joint'));
@@ -201,35 +251,51 @@ window.addEventListener('blur',()=>cancel(null));
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){cancel(null);return;}if(e.key.toLowerCase()==='r'){reset();}});
 $('#reset').addEventListener('click',reset);
 $('#loft').addEventListener('input',e=>{loft=Number(e.target.value)*Math.PI/180;$('#loft-value').textContent=e.target.value+'°';if(!flight)setupPreview();});
+function updateRecoveryUI(){
+ if(!recovery)return;
+ const s=recoverySummary(recovery);
+ $('#cargo-count').textContent=s.recovered+' / '+s.total+' recovered';
+ $('#shot-count').textContent=s.remaining+(s.remaining===1?' shot left':' shots left');
+ $('#cargo-state').textContent=s.pods.map(p=>p.label+': '+(p.status==='available'?(p.support?'not recovered':'moving'):p.status)).join(' · ');
+ $('#result').hidden=!s.result;
+ if(s.result){
+  $('#result').textContent=(s.result.kind==='success'?'Yard cleared!':'Recovery failed.')+' '+s.result.recovered+'/'+s.result.total+' recovered · '+s.result.score+' points'+(s.result.saved?' · '+s.result.saved+' shot saved':'')+(s.result.lost?' · '+s.result.lost+' lost':'')+'. Retry (R).';
+  $('#status').textContent=s.result.kind==='success'?'All cargo settled in the trench.':'No complete recovery. Retry to start fresh.';
+ }
+ for(const id of ['demo-direct','demo-latch'])$('#'+id).disabled=!canFire()||(id==='demo-direct'?s.pods[0].status!=='available':!s.deck.latch);
+ canvas.dataset.recovery=JSON.stringify(s);
+}
 function frame(ms){
  const dt=Math.min(.05,Math.max(0,(ms-last)/1000));last=ms;now=ms/1000;
- const wasMoving=structureMoving(world);
- stepDestruction(world,dt);
- if(wasMoving&&!structureMoving(world)){setupPreview();if(impact)$('#target').textContent=impact.label;$('#status').textContent=(impact?'Impact: '+impact.label+' · ':'')+'Structure settled. Ready for another shot.';}
+ const wasMoving=moving();
+ if(recovery)stepRecovery(recovery,dt);else stepDestruction(world,dt);
+ if(wasMoving&&!moving()){setupPreview();if(impact)$('#target').textContent=impact.label;$('#status').textContent=(impact?'Impact: '+impact.label+' · ':'')+'Structure settled. Ready for another shot.';}
  if(flight){
    flight.elapsed=Math.min(flight.path.flightTime,Math.max(0,now-flight.startedAt));
    if(flight.elapsed>=flight.path.flightTime){
      const hit=flight.path.impact;
      if(hit){
-      const outcome=applyImpact(world,hit);
+      const incoming={...flight.velocity,y:flight.velocity.y-GRAVITY*flight.path.flightTime};
+      const outcome=recovery?resolveRecoveryShot(recovery,hit,incoming):applyImpact(world,hit);
       impact={...hit,at:now};$('#target').textContent=hit.label;
       const released=world.events.filter(e=>e.type==='release').map(e=>e.id);
       $('#status').textContent='Impact: '+hit.label+' · '+outcome.kind+
        (released.length?' · released '+released.join(', '):'')+'. Reset (R) or fire another shot.';
-      preview=trace(aimAt(aim,power,loft).velocity,{obstacles:getColliders(world)});
+      preview=trace(aimAt(aim,power,loft).velocity,{obstacles:colliders(),ground:practice});
      }
-     else{$('#target').textContent='Miss';$('#status').textContent='No impact. Reset to retry.';}
+     else{if(recovery)resolveRecoveryShot(recovery,null,flight.velocity);$('#target').textContent='Miss';$('#status').textContent='No impact.'+(recovery?' Use remaining shots.':' Reset to retry.');}
      flight=null;
    }
  }
- const moving=structureMoving(world);
- for(const id of ['demo-pier','demo-panel','demo-joint'])$( '#'+id).disabled=!!flight||moving;
- if(moving&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · Structure settling — firing temporarily held.';
+ const busy=moving();
+ for(const id of ['demo-pier','demo-panel','demo-joint'])$( '#'+id).disabled=!canFire();
+ if(busy&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · '+(recovery?'Cargo or deck settling':'Structure settling')+' — firing temporarily held.';
  const summary=summarize(world);
  $('#structure-status').textContent='West span: '+(summary.parts['roof-left'].falling?'FALLING':summary.parts['roof-left'].settled?'LANDED':'SUPPORTED')+
   ' · East span: '+(summary.parts['roof-right'].falling?'FALLING':summary.parts['roof-right'].settled?'LANDED':'SUPPORTED')+
   ' · debris '+summary.debris;
  canvas.dataset.structure=JSON.stringify(summary);
+ updateRecoveryUI();
  paint();canvas.dataset.ready='true';requestAnimationFrame(frame);
 }
 reset();requestAnimationFrame(frame);
