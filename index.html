@@ -16,6 +16,17 @@
 <div class="game-wrap">
 <canvas id="yard" role="img" aria-label="Fixed isometric industrial yard. Pull away from the launcher to aim and release to fire." tabindex="0"></canvas>
 <div class="viewport-note">FIXED ORTHOGRAPHIC · NO CAMERA ORBIT</div>
+<div id="orbit-guide" class="orbit-guide" role="img" aria-label="Camera orientation" hidden>
+ <svg viewBox="0 0 84 78" aria-hidden="true" focusable="false">
+  <circle class="orbit-rim" cx="42" cy="38" r="30"/>
+  <path class="orbit-cross" d="M42 9v58 M13 38h58"/>
+  <g data-axis="x" class="axis-x"><line x1="42" y1="38" x2="42" y2="38"/><circle cx="42" cy="38" r="3"/><text x="42" y="38">X</text></g>
+  <g data-axis="z" class="axis-z"><line x1="42" y1="38" x2="42" y2="38"/><circle cx="42" cy="38" r="3"/><text x="42" y="38">Z</text></g>
+  <g data-axis="y" class="axis-y"><line x1="42" y1="38" x2="42" y2="38"/><circle cx="42" cy="38" r="3"/><text x="42" y="38">UP</text></g>
+  <circle cx="42" cy="38" r="2" fill="#e9e7df"/>
+ </svg>
+ <span class="orbit-elevation">ELEV 36°</span><span class="orbit-mode">AIM READY</span>
+</div>
 </div>
 <aside>
 <div class="panel" id="tower-panel" hidden><span class="eyebrow">STRUCTURAL CONTRACT</span><p id="tower-shots"></p><p id="tower-result" role="status" aria-live="polite" hidden></p><small>Drop the west span to the lower yard while the east remains supported. A joint-only drop that rests on the pier is not enough.</small></div><button id="home-camera" type="button">Home camera</button><button id="reset" type="button">Retry / reset (R)</button>

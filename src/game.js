@@ -5,6 +5,7 @@ import {stepSluice,sluiceSummary,sluiceWater,findSluiceShot,SLUICE_DECK,SLUICE_T
 import {chooseWetBackend,jsBackend} from './wet-backend.js';
 import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult,campaignSummary} from './campaign.js';
 import {createCamera,cameraView,pickBox} from './camera3d.js';
+import {updateOrbitGuide} from './orbit-guide.js';
 import {createRelay,observeRelay,relayLabel} from './relay.js';
 import {sceneSnapshot} from './scene3d.js';
 import {createYardRenderer} from './webgl-yard.js';
@@ -29,6 +30,7 @@ function present(){
  }
  canvas.dataset.renderer=renderer?.kind??'canvas2d';delete canvas.dataset.fx;
  $('#home-camera').disabled=!renderer;
+ const guide=$('#orbit-guide');if(guide)guide.hidden=!renderer;
  $('#render-options').hidden=!renderer;
 }
 function tryGL(){
@@ -217,6 +219,7 @@ function paint(){
   const scene=sceneSnapshot({world,recovery,sluice,custom,preview,flight,colliders:colliders()});
   try{canvas.dataset.fx=JSON.stringify(renderer.draw(scene,view(),now,options));}catch(error){console.warn('3D draw failed:',error);fallback(renderer.kind==='webgpu');return;}
   canvas.dataset.camera=JSON.stringify(camera.display);
+  updateOrbitGuide($('#orbit-guide'),view(),camera.frozen);
   canvas.dataset.launcher=JSON.stringify(screen(LAUNCHER));
   canvas.dataset.shots=String(tower?towerShots:recovery?contractSummary().remaining:world.shots);
   label({x:0,y:1.85,z:7},'LAUNCHER','#ffcf89');

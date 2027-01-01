@@ -13,3 +13,11 @@
 .render-options select{width:100%;margin:.35em 0 .45em;padding:.45em;background:#10191e;color:#e9e7df;border:1px solid #547079}
 
 #relay-panel{border-left:3px solid #f0b66d}#relay-panel[data-state="complete"]{border-color:#75ccad;background:#29463f}#relay-panel[data-state="missed"]{border-color:#819699}#relay-panel #relay-progress{font-weight:700;color:#f4c184;margin:0}#relay-panel #relay-status{line-height:1.35}
+
+/* Read-only projected camera-axis compass; never captures aim/orbit input. */
+.orbit-guide{position:absolute;z-index:2;right:12px;top:44px;width:106px;padding:5px 5px 6px;background:#14242cdb;border:1px solid #587880;border-radius:7px;color:#e9e7df;pointer-events:none;user-select:none;box-shadow:0 3px 12px #09121666;text-align:center}
+.orbit-guide svg{display:block;width:100%;height:auto;overflow:visible}.orbit-guide .orbit-rim{fill:#152730a0;stroke:#547079;stroke-width:1}.orbit-cross{stroke:#476471;stroke-width:.6;opacity:.65;fill:none}
+.orbit-guide g line{stroke:currentColor;stroke-width:2.4;stroke-linecap:round}.orbit-guide g circle{fill:currentColor;stroke:#14242c;stroke-width:1}.orbit-guide g text{fill:currentColor;font:700 9px ui-monospace,monospace;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#112127;stroke-width:2px;stroke-linejoin:round}
+.orbit-guide .axis-x{color:#f3a363}.orbit-guide .axis-z{color:#73c9c9}.orbit-guide .axis-y{color:#e8e0b4}.orbit-guide [data-away="true"]{opacity:.6}.orbit-guide [data-away="true"] line{stroke-dasharray:3 2}.orbit-guide [data-edge="true"] text{display:none}
+.orbit-elevation,.orbit-mode{display:block;font:700 10px/1.2 ui-monospace,monospace;white-space:nowrap}.orbit-elevation{color:#b5ccce}.orbit-mode{margin-top:3px;color:#a7d9b2}.orbit-guide[data-mode="unsafe"] .orbit-mode{color:#f3b16b}.orbit-guide[data-mode="locked"] .orbit-mode{color:#ffdc92}
+@media(max-width:470px){.orbit-guide{right:7px;top:35px;width:91px;padding:3px}.orbit-mode,.orbit-elevation{font-size:9px}}
