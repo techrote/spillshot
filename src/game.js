@@ -13,7 +13,7 @@ const $=s=>document.querySelector(s);
 const camera=createCamera(), touches=new Map();let orbit=null,pinch=null,renderer=null;
 let glCanvas=null,initialized=false;
 const requestedRender=new URLSearchParams(location.search).get('render');
-const options={optics:true,outlines:true,impacts:true,translucent:true,depthTint:true,shoreline:true,aimCue:true,condition:true,cargoBadges:true,motionAccents:true,impactBursts:true,materialPrints:true,shadows:true,look:"workshop"};
+const options={optics:true,outlines:true,impacts:true,translucent:true,depthTint:true,shoreline:true,aimCue:true,condition:true,cargoBadges:true,motionAccents:true,impactBursts:true,materialPrints:true,depthWash:true,shadows:true,look:"workshop"};
 function freshRenderCanvas(){
  const c=document.createElement?.('canvas');if(c){c.className='yard-3d';c.setAttribute('aria-hidden','true');}return c;
 }

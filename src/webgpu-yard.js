@@ -91,7 +91,7 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
   return {kind:'webgpu',draw(scene,view,seconds=0,options={}){
    if(!alive)throw Error('WebGPU device unavailable');
    if(w!==canvas.width||h!==canvas.height){depth?.destroy();w=canvas.width;h=canvas.height;depth=device.createTexture({size:[w,h],format:'depth24plus-stencil8',usage:GPUTextureUsage.RENDER_ATTACHMENT});}
-   const data=buildYardGeometry(scene,options),u=new Float32Array(24);
+   const data=buildYardGeometry(scene,{...options,depthView:view}),u=new Float32Array(24);
    u.set(view.matrix);u[16]=seconds;device.queue.writeBuffer(uniform,0,u);
    const solids=upload(data.solids,0),lines=upload(data.lines,1),liquid=upload(data.liquid,2),aimOccluded=upload(data.aimOccluded,3);
    const encoder=device.createCommandEncoder();
@@ -110,7 +110,7 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
     pass.setStencilReference(1);pass.setVertexBuffer(0,liquid);pass.setPipeline(waterDepth);pass.draw(data.liquid.length/STRIDE);
     pass.setPipeline(waterBlend);pass.draw(data.liquid.length/STRIDE);
    }
-   pass.end();device.queue.submit([encoder.finish()]);return {materialPrintFaces:data.materialPrintFaces,materialPrintTriangles:data.materialPrintTriangles,materialPrintCounts:data.materialPrintCounts,burstRays:data.burstRays,burstEvents:data.burstEvents,motionStreaks:data.motionStreaks,aimCueSegments:data.aimCueSegments,conditionMarks:data.conditionMarks,shorelineEdges:data.shorelineEdges,cargoBadgeFaces:data.cargoBadgeFaces,wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
+   pass.end();device.queue.submit([encoder.finish()]);return {depthWashFaces:data.depthWashFaces,materialPrintFaces:data.materialPrintFaces,materialPrintTriangles:data.materialPrintTriangles,materialPrintCounts:data.materialPrintCounts,burstRays:data.burstRays,burstEvents:data.burstEvents,motionStreaks:data.motionStreaks,aimCueSegments:data.aimCueSegments,conditionMarks:data.conditionMarks,shorelineEdges:data.shorelineEdges,cargoBadgeFaces:data.cargoBadgeFaces,wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
   },dispose(){alive=false;depth?.destroy();for(const s of slots)s.buffer?.destroy();uniform.destroy();context.unconfigure();device.destroy();}};
  }catch(error){device.destroy();throw error;}
 }

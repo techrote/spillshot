@@ -2,6 +2,7 @@
 // All positions and effect witnesses come from the authoritative snapshot.
 import {buildImpactBursts} from "./impact-burst.js";
 import {buildMaterialPrints} from "./material-prints.js";
+import {createDepthWash} from "./depth-wash.js";
 import {resolveLook,faceNormal,shadeFace,shadowPolygon} from "./yard-look.js";
 const faces=[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]];
 const shades=[.48,1,.72,.56,.83,.66];
@@ -133,11 +134,13 @@ function appendMotionAccents(arr,boxes){
  }
  return segments;
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false,cargoBadges=false,motionAccents=false,impactBursts=false,materialPrints=false}={}){
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false,cargoBadges=false,motionAccents=false,impactBursts=false,materialPrints=false,depthWash=false,depthView=null}={}){
  const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0,conditionMarks=0,shorelineEdges=0,cargoBadgeFaces=0;
- const lighting=resolveLook(look);
+ const lighting=resolveLook(look),wash=depthWash?createDepthWash(depthView,lighting):null;
+ let depthWashFaces=0;
  for(const b of scene.solids){
   const v=corners(b),wet=b.material==='water';
+  const tone=wash&&!wet&&!functional.has(b.material)&&!b.cargoStatus&&b.id!=='predicted-impact'?wash:null;
   const dest=wet&&translucent?liquid:solids;
   // Ordinary solids and standalone legacy water boxes keep all six faces.
   // A live sluice voxel supplies only its true exposed boundary; the side
@@ -158,14 +161,16 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
     const count=appendWetRim(dest,b,surfaceColor,water);
     if(count){shorelineEdges+=count;continue;}
    }
+   const colors=tone?points.map(p=>tone(p,color)):null;
+   if(colors?.some(c=>c!==color))depthWashFaces++;
    for(const index of [0,1,2,0,2,3]){
     const p=points[index];
-    const c=tinted?depthColor(color,b.depthTop-b.depthBottom,b.depthTop-p.y):color;
+    const c=tinted?depthColor(color,b.depthTop-b.depthBottom,b.depthTop-p.y):colors?.[index]??color;
     append(dest,p,c,water);
    }
   }
   // Top seams of adjacent liquid cells would form an artificial wire grid.
-  if(outlines&&!wet)for(const [a,z] of edgePairs){const edge=rgb(b.color,.36);append(lines,v[a],edge);append(lines,v[z],edge);}
+  if(outlines&&!wet)for(const [a,z] of edgePairs){const edge=rgb(b.color,.36);append(lines,v[a],tone?tone(v[a],edge):edge);append(lines,v[z],tone?tone(v[z],edge):edge);}
  }
  // Render actual damage after the base surfaces. Surface-normal offset
  // keeps the marks on the box instead of an always-visible screen overlay.
@@ -194,7 +199,7 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
     const top=shadeFace(rgb(r.color),[0,1,0],lighting);
     // Fixed opaque tint means overlapping silhouettes do not compound-darken.
     const color=top.map((c,i)=>c*(1-lighting.shadowStrength+lighting.shadow[i]*lighting.shadowStrength));
-    for(let i=1;i+1<poly.length;i++)for(const v of [poly[0],poly[i],poly[i+1]])append(solids,v,color);
+    for(let i=1;i+1<poly.length;i++)for(const v of [poly[0],poly[i],poly[i+1]])append(solids,v,wash?wash(v,color):color);
     shadowPolygons++;
    }
   }
@@ -217,5 +222,5 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
  const burst=impactBursts?buildImpactBursts(scene.effects):{vertices:[],rays:0,events:0};
  // Ordinary opaque depth and the later wet-shell pass occlude these marks.
  solids.push(...burst.vertices);
- return {materialPrintFaces:prints.markedFaces,materialPrintTriangles:prints.triangles,materialPrintCounts:prints.counts,burstRays:burst.rays,burstEvents:burst.events,motionStreaks,solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,cargoBadgeFaces,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
+ return {depthWashFaces,materialPrintFaces:prints.markedFaces,materialPrintTriangles:prints.triangles,materialPrintCounts:prints.counts,burstRays:burst.rays,burstEvents:burst.events,motionStreaks,solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,cargoBadgeFaces,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }
