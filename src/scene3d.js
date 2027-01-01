@@ -26,7 +26,7 @@ export function sceneSnapshot({world,recovery,sluice,custom,preview,flight,colli
  for(const b of colliders){
   if(['deck','cargo-ramp','ground','trench-floor'].includes(b.id)||recovery?.pods.some(p=>p.id===b.id))continue;
   const p=world.parts.get(b.id);
-  push(b.id,b,p?.material??b.material??(b.id.includes('latch')||b.id.includes('gate')?'joint':'static'),{damage:p?.hp??null,dents:p&&!p.broken?(dents.get(p.id)??0):0});
+  push(b.id,b,p?.material??b.material??(b.id.includes('latch')||b.id.includes('gate')?'joint':'static'),{damage:p?.hp??null,dents:p&&!p.broken?(dents.get(p.id)??0):0,...(p?.falling&&!p.broken?{motion:{kind:'fall',y:p.vy}}:{})});
  }
  if(recovery){
   const D=custom?recovery.layout.deck:sluice?SLUICE_DECK:DECK;
@@ -38,7 +38,7 @@ export function sceneSnapshot({world,recovery,sluice,custom,preview,flight,colli
   for(const p of recovery.pods)if(p.status!=='lost')push(p.id,podBox(p),p.status==='recovered'?'recovered':p===recovery.pods[0]?'amber':'teal',{cargoStatus:p.status});
   if(sluice)for(const b of sluiceWaterVolume(recovery))push(b.id,b,'water',{boundaryFaces:b.boundaryFaces,depthBottom:b.depthBottom,depthTop:b.depthTop});
  }
- for(const [i,b] of world.debris.entries())push('debris-'+i,box(b.x-b.size/2,b.y-b.size/2,b.z-b.size/2,b.x+b.size/2,b.y+b.size/2,b.z+b.size/2),b.material);
+ for(const [i,b] of world.debris.entries())push('debris-'+i,box(b.x-b.size/2,b.y-b.size/2,b.z-b.size/2,b.x+b.size/2,b.y+b.size/2,b.z+b.size/2),b.material,{motion:{kind:'debris',x:b.vx,y:b.vy,z:b.vz,age:b.age}});
  push('launcher-plinth',box(-.58,-.35,6.35,.58,.15,7.65),'base');
  push('launcher',box(-.35,.15,6.77,.35,1.02,7.23),'launcher');
  const shown=flight?.path??preview;

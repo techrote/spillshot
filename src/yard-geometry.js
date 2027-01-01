@@ -100,7 +100,38 @@ function cargoBadge(arr,p,status,side){
  for(let i=1;i<points.length;i++)line(points[i-1],points[i],color);
  return true;
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false,cargoBadges=false}={}){
+// Read-only velocity ticks, not a recorded trajectory or predicted path.
+function appendMotionAccents(arr,boxes){
+ let loose=0,fall=0,segments=0;
+ const axes=['x','y','z'],near=[1,.83,.54],far=[.43,.34,.24];
+ const segment=(a,b)=>{append(arr,a,near);append(arr,b,far);segments++;};
+ for(const b of boxes){
+  const m=b.motion;
+  if(!m||b.corners||!b.min||!b.max||b.material==='water'||b.cargoStatus)continue;
+  if(!axes.every(k=>Number.isFinite(b.min[k])&&Number.isFinite(b.max[k])&&b.max[k]>b.min[k]))continue;
+  if(m.kind==='fall'&&fall<24&&Number.isFinite(m.y)&&m.y<-.55){
+   const length=Math.min(.65,-m.y*.10);
+   for(const fraction of [.20,.80]){
+    const a={x:b.min.x+(b.max.x-b.min.x)*fraction,y:b.max.y+.014,z:b.min.z+(b.max.z-b.min.z)*.5};
+    segment(a,{...a,y:a.y+length});
+   }
+   fall++;
+  }else if(m.kind==='debris'&&loose<64&&Number.isFinite(m.age)&&m.age>=0&&m.age<1.5&&axes.every(k=>Number.isFinite(m[k]))){
+   const speed=Math.hypot(m.x,m.y,m.z);
+   if(!Number.isFinite(speed)||speed<.55)continue;
+   const unit=Object.fromEntries(axes.map(k=>[k,m[k]/speed]));
+   const radius=Math.min(...axes.map(k=>Math.abs(unit[k])>1e-8?(b.max[k]-b.min[k])*.5/Math.abs(unit[k]):Infinity));
+   const a=Object.fromEntries(axes.map(k=>[k,(b.min[k]+b.max[k])*.5-unit[k]*(radius+.014)]));
+   if(a.y<.01)continue;
+   const length=Math.min(.46,speed*.10,unit.y>0?(a.y-.01)/unit.y:Infinity);
+   if(length<.025)continue;
+   segment(a,Object.fromEntries(axes.map(k=>[k,a[k]-unit[k]*length])));
+   loose++;
+  }
+ }
+ return segments;
+}
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false,cargoBadges=false,motionAccents=false}={}){
  const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0,conditionMarks=0,shorelineEdges=0,cargoBadgeFaces=0;
  const lighting=resolveLook(look);
  for(const b of scene.solids){
@@ -178,5 +209,6 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    append(lines,p(i*Math.PI/10),color);append(lines,p((i+1)*Math.PI/10),color);
   }
  }
- return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,cargoBadgeFaces,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
+ const motionStreaks=motionAccents?appendMotionAccents(lines,scene.solids):0;
+ return {motionStreaks,solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,cargoBadgeFaces,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }
