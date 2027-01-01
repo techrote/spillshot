@@ -11,8 +11,16 @@ export const STRIDE=7;
 function corners(b){if(b.corners)return b.corners;const a=b.min,z=b.max;
  return [{x:a.x,y:a.y,z:a.z},{x:z.x,y:a.y,z:a.z},{x:z.x,y:a.y,z:z.z},{x:a.x,y:a.y,z:z.z},{x:a.x,y:z.y,z:a.z},{x:z.x,y:z.y,z:a.z},{x:z.x,y:z.y,z:z.z},{x:a.x,y:z.y,z:z.z}];
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false}={}){
- const solids=[],liquid=[],lines=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0;
+// An artistic depth cue, not optical path length or physical attenuation.
+// Thickness distinguishes a shallow sheet from a deep pool at its surface;
+// below-surface distance makes the exposed sides coherent across voxel joins.
+function depthColor(c,thickness,below){
+ const strength=Math.min(.78,Math.max(0,thickness*.22+below*.38));
+ const deep=[c[0]*.28,c[1]*.62,Math.min(1,c[2]*.96+.045)];
+ return c.map((v,i)=>v+(deep[i]-v)*strength);
+}
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true}={}){
+ const solids=[],liquid=[],lines=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0;
  const lighting=resolveLook(look);
  for(const b of scene.solids){
   const v=corners(b),wet=b.material==='water';
@@ -29,7 +37,13 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    const water=wet&&i===1&&optics?1:0;
    wetFaces+=water;
    if(wet&&translucent)waterFaces++;
-   for(const index of [0,1,2,0,2,3])append(dest,points[index],color,water);
+   const tinted=wet&&depthTint&&b.min&&b.max&&Number.isFinite(b.depthBottom)&&Number.isFinite(b.depthTop)&&b.depthBottom<=b.min.y&&b.depthTop>=b.max.y&&b.depthTop>=b.depthBottom;
+   if(tinted)depthTintFaces++;
+   for(const index of [0,1,2,0,2,3]){
+    const p=points[index];
+    const c=tinted?depthColor(color,b.depthTop-b.depthBottom,b.depthTop-p.y):color;
+    append(dest,p,c,water);
+   }
   }
   // Top seams of adjacent liquid cells would form an artificial wire grid.
   if(outlines&&!wet)for(const [a,z] of edgePairs){const edge=rgb(b.color,.36);append(lines,v[a],edge);append(lines,v[z],edge);}
@@ -61,5 +75,5 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    append(lines,p(i*Math.PI/10),color);append(lines,p((i+1)*Math.PI/10),color);
   }
  }
- return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),wetFaces,pulses,waterFaces,litFaces,shadowPolygons,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
+ return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }

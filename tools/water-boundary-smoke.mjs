@@ -72,6 +72,14 @@ try{
 
  await call('Page.navigate',{url:url+'/?mode=sluice&sim=js&render=webgl'});
  await eventually(async()=>evaluate('document.readyState==="complete"&&document.querySelector("#yard")?.dataset.ready==="true"'),'yard ready');
+ const sealed=await eventually(async()=>evaluate(`(()=>{const y=document.querySelector('#yard'),fx=JSON.parse(y.dataset.fx??'{}');return fx.depthTintFaces===142?y.dataset.recovery:null})()`),'sealed 142 depth-coloured faces');
+ await evaluate(`document.querySelector('#fx-depthTint').click()`);
+ await eventually(async()=>evaluate(`JSON.parse(document.querySelector('#yard').dataset.fx).depthTintFaces===0`),'appearance option disabled');
+ assert.equal(await evaluate(`document.querySelector('#yard').dataset.recovery`),sealed,'depth option cannot change sealed game state');
+ await evaluate(`document.querySelector('#fx-depthTint').click()`);
+ await eventually(async()=>evaluate(`JSON.parse(document.querySelector('#yard').dataset.fx).depthTintFaces===142`),'appearance option enabled');
+ assert.equal(await evaluate(`document.querySelector('#yard').dataset.recovery`),sealed);
+ console.log('PASS ordinary depth colour checkbox restores live sealed state');
  const sampleBackend=async kind=>{
   await evaluate(`(async()=>{
    const canvas=document.createElement('canvas');canvas.id='boundary-fixture';canvas.width=canvas.height=256;
@@ -92,7 +100,7 @@ try{
    window.boundaryRender=mode=>{
     const solids=[front,behind,...(mode==='dry'?[]:mode==='top-only'?topOnly:full)];
     const matrix=new Float32Array([1.5,0,0,0,0,1.2,0,0,0,0,1,0,0,-.72,0,1]);
-    return renderer.draw({solids,lines:[]},{matrix},0,{optics:false,outlines:false,translucent:mode!=='opaque'});
+    return renderer.draw({solids,lines:[]},{matrix},0,{optics:false,outlines:false,translucent:mode!=='opaque',depthTint:mode!=='full-flat'});
    };
    return true;
   })()`).then(v=>assert.ok(v,kind+' renderer available'));
@@ -102,11 +110,14 @@ try{
    const pixels=await evaluate(`(async()=>{const data=await (await fetch('data:image/png;base64,${png}')).blob();const im=await createImageBitmap(data);const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.drawImage(im,0,0);return [[90,192],[166,192],[166,70]].map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data).slice(0,3))})()`);
    return {fx,pixels};
   };
-  const dry=await sample('dry'),top=await sample('top-only'),full=await sample('full'),opaque=await sample('opaque');
+  const dry=await sample('dry'),top=await sample('top-only'),full=await sample('full'),flat=await sample('full-flat'),opaque=await sample('opaque');
   const delta=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));
   // 2 x 3 x 1 connected real filled grid: 22 exterior quads.
   assert.equal(full.fx.waterFaces,22);assert.equal(top.fx.waterFaces,12);
   assert.equal(opaque.fx.waterFaces,0);
+  assert.equal(full.fx.depthTintFaces,22);assert.equal(flat.fx.depthTintFaces,0);
+  assert.ok(delta(full.pixels[0],flat.pixels[0])<=2,'foreground unaffected by depth cue');
+  assert.ok(delta(full.pixels[1],flat.pixels[1])>8,'real deep side tint visibly changes behind-water colour');
   assert.ok(delta(dry.pixels[0],full.pixels[0])<=2,'foreground dry colour unchanged');
   assert.ok(delta(dry.pixels[1],top.pixels[1])<=2,'old top-only shell misses lower behind-water solid');
   assert.ok(delta(dry.pixels[1],full.pixels[1])>20,'filled boundary actually tints lower behind-water solid');
@@ -114,7 +125,7 @@ try{
   const expected=dry.pixels[1].map((v,i)=>Math.round(.45*v+.55*opaque.pixels[1][i]));
   assert.ok(delta(expected,full.pixels[1])<=3,'lower solid receives one alpha blend');
   await evaluate('window.boundaryRenderer.dispose?.();document.querySelector("#boundary-fixture").remove()');
-  console.log('PASS '+kind+' real filled union framebuffer '+JSON.stringify({dry:dry.pixels,topOnly:top.pixels,full:full.pixels,opaque:opaque.pixels,faces:full.fx.waterFaces}));
+  console.log('PASS '+kind+' real filled union framebuffer '+JSON.stringify({dry:dry.pixels,topOnly:top.pixels,full:full.pixels,flat:flat.pixels,opaque:opaque.pixels,faces:full.fx.waterFaces}));
  };
  await sampleBackend('webgl2');
  if(await evaluate('!!navigator.gpu&&(async()=>!!await navigator.gpu.requestAdapter())()'))await sampleBackend('webgpu');

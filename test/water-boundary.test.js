@@ -85,3 +85,47 @@ test('actual sealed cistern includes all 105 occupied voxels, exact boundary and
  assert.deepEqual(sluiceSummary(g),before);assert.deepEqual(g.fluid.water,water);
  assert.ok(cells.some(b=>b.min.y===0&&b.boundaryFaces.some(f=>f.face===0)));
 });
+
+test('depth metadata uses actual touching runs and preserves fractional air gaps',()=>{
+ const cells=shell(fixture([[20,3,16,255],[20,4,16,127],[20,5,16,255],[21,4,16,127]]));
+ const low=byId(cells,20,3,16),mid=byId(cells,20,4,16),upper=byId(cells,20,5,16),shallow=byId(cells,21,4,16);
+ near(low.depthBottom,low.min.y);near(low.depthTop,mid.max.y);
+ near(mid.depthBottom,low.depthBottom);near(mid.depthTop,low.depthTop);
+ near(upper.depthBottom,upper.min.y);near(upper.depthTop,upper.max.y);
+ assert.ok(upper.depthBottom>mid.depthTop);near(shallow.depthTop,mid.depthTop);
+ near(shallow.depthBottom,shallow.min.y);
+ const top=c=>geom([{...c,boundaryFaces:[{face:1}]}],{optics:false}).liquid.slice(3,6);
+ const a=top(mid),b=top(shallow);
+ assert.ok(a[0]<b[0]&&a[1]<b[1],'same-height thick column gets deeper teal');
+ const flat=c=>geom([{...c,boundaryFaces:[{face:1}]}],{optics:false,depthTint:false}).liquid.slice(3,6);
+ assert.deepEqual(flat(mid),flat(shallow),'single switch restores flat shading');
+});
+test('depth colour is vertex-continuous across touching side quads and remains presentation-only',()=>{
+ const cells=shell(fixture([[20,3,16,255],[20,4,16,255],[20,5,16,127]]));
+ const lo=byId(cells,20,3,16),hi=byId(cells,20,4,16);
+ const colors=(c,y)=>{const v=geom([{...c,boundaryFaces:[{face:2,minY:c.min.y}]}]).liquid,out=[];
+  for(let i=0;i<v.length;i+=STRIDE)if(Math.abs(v[i+1]-y)<1e-6)out.push(Array.from(v.slice(i+3,i+6)));
+  return out;
+ };
+ const seam=lo.max.y;
+ assert.ok(colors(lo,seam).length&&colors(hi,seam).length);
+ for(const c of [...colors(lo,seam),...colors(hi,seam)])assert.deepEqual(c,colors(lo,seam)[0]);
+ assert.ok(colors(lo,lo.min.y)[0][0]<colors(lo,seam)[0][0],'deeper side is darker');
+ const g=createSluice(),before=sluiceSummary(g),water=g.fluid.water.slice();
+ const scene=sceneSnapshot({world:g.world,recovery:g,sluice:true,colliders:recoveryColliders(g)});
+ const colored=buildYardGeometry(scene),flat=buildYardGeometry(scene,{depthTint:false});
+ const positions=a=>Array.from(a).filter((_,i)=>i%STRIDE<3);
+ assert.equal(colored.depthTintFaces,142);assert.equal(flat.depthTintFaces,0);
+ assert.deepEqual(positions(colored.liquid),positions(flat.liquid));
+ assert.notDeepEqual(colored.liquid,flat.liquid);
+ assert.deepEqual(colored.solids,flat.solids);assert.deepEqual(colored.lines,flat.lines);
+ assert.equal(colored.wetFaces,flat.wetFaces);assert.equal(colored.waterFaces,flat.waterFaces);
+ assert.deepEqual(sluiceSummary(g),before);assert.deepEqual(g.fluid.water,water);
+});
+test('empty and legacy water snapshots emit no fabricated depth cues',()=>{
+ const b={material:'water',color:'#42a6af',min:{x:0,y:0,z:0},max:{x:1,y:1,z:1}};
+ assert.equal(geom([b]).depthTintFaces,0);
+ assert.equal(geom([{...b,depthBottom:0,depthTop:.5}]).depthTintFaces,0);
+ assert.equal(geom([{...b,depthBottom:0,depthTop:NaN}]).depthTintFaces,0);
+ assert.equal(geom([]).depthTintFaces,0);
+});

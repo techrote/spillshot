@@ -137,20 +137,30 @@ export function sluiceWaterVolume(g){
  const water=g.fluid.water,out=[];
  const fill=(x,y,z)=>x>=0&&x<W&&y>=0&&y<H&&z>=0&&z<D?water[idx(x,y,z)]:0;
  const top=(y,n)=>n===255?Y(y+1):Y(y)+CELL*n/255;
- for(let z=0;z<D;z++)for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const n=fill(x,y,z);if(!n)continue;
-  const q=box('water-'+idx(x,y,z),'Water',x,y,z,x+1,y+1,z+1);
-  q.max.y=top(y,n);
-  // Shared box-face index/winding from yard-geometry.js:
-  // 0 bottom, 1 top, 2 north, 3 east, 4 south, 5 west.
-  const boundaryFaces=[];
-  if(fill(x,y-1,z)!==255)boundaryFaces.push({face:0,minY:q.min.y});
-  if(n<255||!fill(x,y+1,z))boundaryFaces.push({face:1,minY:q.min.y});
-  for(const [face,dx,dz] of [[2,0,-1],[3,1,0],[4,0,1],[5,-1,0]]){
-   const neighbour=fill(x+dx,y,z+dz);
-   if(neighbour<n)boundaryFaces.push({face,minY:top(y,neighbour)});
+ // Build contiguous vertical runs in one pass. A fractional top ends a
+ // run: water suspended above the resulting air gap is a separate column.
+ // These bounds are presentation metadata, never a simulation property.
+ for(let z=0;z<D;z++)for(let x=0;x<W;x++)for(let base=0;base<H;){
+  if(!fill(x,base,z)){base++;continue;}
+  let surface=base;
+  while(surface+1<H&&fill(x,surface,z)===255&&fill(x,surface+1,z))surface++;
+  const depthBottom=Y(base),depthTop=top(surface,fill(x,surface,z));
+  for(let y=base;y<=surface;y++){
+   const n=fill(x,y,z);
+   const q=box('water-'+idx(x,y,z),'Water',x,y,z,x+1,y+1,z+1);
+   q.max.y=top(y,n);
+   // Shared box-face index/winding from yard-geometry.js:
+   // 0 bottom, 1 top, 2 north, 3 east, 4 south, 5 west.
+   const boundaryFaces=[];
+   if(fill(x,y-1,z)!==255)boundaryFaces.push({face:0,minY:q.min.y});
+   if(n<255||!fill(x,y+1,z))boundaryFaces.push({face:1,minY:q.min.y});
+   for(const [face,dx,dz] of [[2,0,-1],[3,1,0],[4,0,1],[5,-1,0]]){
+    const neighbour=fill(x+dx,y,z+dz);
+    if(neighbour<n)boundaryFaces.push({face,minY:top(y,neighbour)});
+   }
+   out.push({...q,boundaryFaces,depthBottom,depthTop});
   }
-  out.push({...q,boundaryFaces});
+  base=surface+1;
  }
  return out;
 }

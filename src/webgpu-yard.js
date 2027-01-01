@@ -104,7 +104,7 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
     pass.setStencilReference(1);pass.setVertexBuffer(0,liquid);pass.setPipeline(waterDepth);pass.draw(data.liquid.length/STRIDE);
     pass.setPipeline(waterBlend);pass.draw(data.liquid.length/STRIDE);
    }
-   pass.end();device.queue.submit([encoder.finish()]);return {wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,look:data.look};
+   pass.end();device.queue.submit([encoder.finish()]);return {wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
   },dispose(){alive=false;depth?.destroy();for(const s of slots)s.buffer?.destroy();uniform.destroy();context.unconfigure();device.destroy();}};
  }catch(error){device.destroy();throw error;}
 }
