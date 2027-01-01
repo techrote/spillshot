@@ -12,6 +12,7 @@
     "test:water-boundary": "node tools/water-boundary-smoke.mjs",
     "test:shoreline": "node tools/shoreline-smoke.mjs",
     "test:aim-cue": "node tools/aim-cue-smoke.mjs",
+    "test:cargo-badges": "node tools/cargo-badges-smoke.mjs",
     "test:condition": "node tools/condition-smoke.mjs",
     "test:looks": "node tools/look-smoke.mjs",
     "test:camera": "node tools/camera-navigation-smoke.mjs",

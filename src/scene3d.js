@@ -35,7 +35,7 @@ export function sceneSnapshot({world,recovery,sluice,custom,preview,flight,colli
    const bottom=top.map(p=>({...p,y:p.y-.09}));
    solids.push({id:'deck-visible',material:'steel',color:palette.steel,corners:[...bottom,...top]});
   }
-  for(const p of recovery.pods)if(p.status!=='lost')push(p.id,podBox(p),p.status==='recovered'?'recovered':p===recovery.pods[0]?'amber':'teal');
+  for(const p of recovery.pods)if(p.status!=='lost')push(p.id,podBox(p),p.status==='recovered'?'recovered':p===recovery.pods[0]?'amber':'teal',{cargoStatus:p.status});
   if(sluice)for(const b of sluiceWaterVolume(recovery))push(b.id,b,'water',{boundaryFaces:b.boundaryFaces,depthBottom:b.depthBottom,depthTop:b.depthTop});
  }
  for(const [i,b] of world.debris.entries())push('debris-'+i,box(b.x-b.size/2,b.y-b.size/2,b.z-b.size/2,b.x+b.size/2,b.y+b.size/2,b.z+b.size/2),b.material);

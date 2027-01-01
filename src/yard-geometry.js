@@ -79,8 +79,29 @@ function conditionFace(arr,p,count){
  }
  return count;
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false}={}){
- const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0,conditionMarks=0,shorelineEdges=0;
+// An inset cargo badge is attached to the actual current pod, rather than a
+// screen HUD or prediction. Available cargo has a diamond; actual settled
+// recovery has a high-contrast tick. All five exposed directions are legible
+// even when rotating around the tabletop. Tiny/invalid boxes are ignored.
+function cargoBadge(arr,p,status,side){
+ const [o,u,,v]=p,n=faceNormal(p);
+ const du=[u.x-o.x,u.y-o.y,u.z-o.z],dv=[v.x-o.x,v.y-o.y,v.z-o.z];
+ if(Math.hypot(...du)<.035||Math.hypot(...dv)<.035)return false;
+ const pt=(x,y,h)=>({x:o.x+du[0]*x+dv[0]*y+n[0]*h,y:o.y+du[1]*x+dv[1]*y+n[1]*h,z:o.z+du[2]*x+dv[2]*y+n[2]*h});
+ const quad=(q,c,h)=>{for(const i of [0,1,2,0,2,3])append(arr,pt(...(side?[1-q[i][1],q[i][0]]:q[i]),h),c);};
+ // Dark plate; positive local y is down on the side faces, up to camera
+ // orientation on the top. The stroke silhouette never relies only on hue.
+ quad([[.20,.20],[.80,.20],[.80,.80],[.20,.80]],[.075,.105,.12],.0015);
+ const line=(a,b,c)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),x=-dy/l*.045,y=dx/l*.045;
+  quad([[a[0]+x,a[1]+y],[b[0]+x,b[1]+y],[b[0]-x,b[1]-y],[a[0]-x,a[1]-y]],c,.003);
+ };
+ const color=status==='recovered'?[.70,1,.73]:[1,.83,.48];
+ const points=status==='recovered'?[[.30,.49],[.44,.64],[.70,.35]]:[[.5,.30],[.70,.50],[.50,.70],[.30,.50],[.50,.30]];
+ for(let i=1;i<points.length;i++)line(points[i-1],points[i],color);
+ return true;
+}
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false,cargoBadges=false}={}){
+ const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0,conditionMarks=0,shorelineEdges=0,cargoBadgeFaces=0;
  const lighting=resolveLook(look);
  for(const b of scene.solids){
   const v=corners(b),wet=b.material==='water';
@@ -121,6 +142,12 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
   const v=corners(b),count=Math.min(4,b.dents);
   for(const face of faces.slice(1))conditionMarks+=conditionFace(solids,face.map(j=>v[j]),count);
  }
+ if(cargoBadges)for(const b of scene.solids){
+  if(!['available','recovered'].includes(b.cargoStatus)||!['amber','teal','recovered'].includes(b.material)||!b.min||!b.max||b.corners)continue;
+  if(!['x','y','z'].every(k=>Number.isFinite(b.min[k])&&Number.isFinite(b.max[k])&&b.max[k]-b.min[k]>=.035))continue;
+  const v=corners(b);
+  for(let i=1;i<faces.length;i++)if(cargoBadge(solids,faces[i].map(j=>v[j]),b.cargoStatus,i!==1))cargoBadgeFaces++;
+ }
  // Near-contact silhouettes are clipped to real solid receiver slabs.
  if(lighting&&shadows){
   const receivers=scene.solids.filter(b=>['floor','trench'].includes(b.material)&&b.min&&b.max);
@@ -151,5 +178,5 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    append(lines,p(i*Math.PI/10),color);append(lines,p((i+1)*Math.PI/10),color);
   }
  }
- return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
+ return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,cargoBadgeFaces,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }
