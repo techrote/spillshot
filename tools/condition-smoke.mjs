@@ -70,20 +70,40 @@ try{
  await call('Page.enable');
  await call('Runtime.enable');
 
- await call('Page.navigate',{url:url+'/?mode=baffle-run&sim=js&render=webgl'});
- await eventually(async()=>evaluate('document.readyState==="complete"&&document.querySelector("#yard")?.dataset.ready==="true"'),'yard ready');
- await evaluate('document.querySelector("#demo-direct").click()');
- await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).conditionMarks===5'),'real authored reinforced screen dent marks');
- // Wait for actual game state to settle before comparing independent visual toggles.
- await eventually(()=>evaluate('!document.querySelector("#demo-direct").disabled'),'ordinary UI ready again');
- const before=await evaluate('JSON.parse(document.querySelector("#yard").dataset.recovery)');
- await evaluate('document.querySelector("#render-options").open=true;document.querySelector("#fx-condition").click()');
- await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).conditionMarks===0'),'real appearance control');
- assert.deepEqual(await evaluate('JSON.parse(document.querySelector("#yard").dataset.recovery)'),before);
- await evaluate('document.querySelector("#fx-condition").click()');
- await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).conditionMarks===5'),'restore condition marks');
- await evaluate('document.querySelector("#reset").click()');
- await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).conditionMarks===0'),'ordinary reset clears marks');
+ const captureDir=process.env.SPILLSHOT_CONDITION_CAPTURE_DIR;
+ if(captureDir)await mkdir(captureDir,{recursive:true});
+ const capture=async name=>{
+  if(!captureDir)return;
+  const png=(await call('Page.captureScreenshot',{format:'png'})).data;
+  await writeFile(join(captureDir,name+'.png'),Buffer.from(png,'base64'));
+ };
+ const exerciseUI=async kind=>{
+  const request=kind==='webgl2'?'&render=webgl':'';
+  await call('Page.navigate',{url:url+'/?mode=baffle-run&sim=js'+request});
+  await eventually(async()=>evaluate('document.readyState==="complete"&&document.querySelector("#yard")?.dataset.ready==="true"'),'yard ready');
+  assert.equal(await evaluate('document.querySelector("#yard").dataset.renderer'),kind,'actual ordinary renderer');
+  await evaluate('document.querySelector("#demo-direct").click()');
+  await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).conditionMarks===5'),'real authored reinforced screen dent marks');
+  // Wait for actual game state to settle before comparing independent visual toggles.
+  await eventually(()=>evaluate('!document.querySelector("#demo-direct").disabled'),'ordinary UI ready again');
+  const before=await evaluate('JSON.parse(document.querySelector("#yard").dataset.recovery)');
+  await capture(kind+'-actual-dented');
+  await evaluate('document.querySelector("#render-options").open=true;document.querySelector("#fx-condition").click()');
+  await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).conditionMarks===0'),'real appearance control');
+  assert.deepEqual(await evaluate('JSON.parse(document.querySelector("#yard").dataset.recovery)'),before);
+  await capture(kind+'-actual-dented-off');
+  await evaluate('document.querySelector("#fx-condition").click()');
+  await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).conditionMarks===5'),'restore condition marks');
+  assert.deepEqual(await evaluate('JSON.parse(document.querySelector("#yard").dataset.recovery)'),before);
+  await evaluate('document.querySelector("#reset").click()');
+  await eventually(()=>evaluate('JSON.parse(document.querySelector("#yard").dataset.fx).conditionMarks===0'),'ordinary reset clears marks');
+  await capture(kind+'-actual-reset');
+  console.log('PASS '+kind+' ordinary 3D Baffle Run: marks 5→0→5→0, unchanged live recovery through toggle');
+ };
+ await exerciseUI('webgl2');
+ const gpuAvailable=await evaluate('!!navigator.gpu&&(async()=>!!await navigator.gpu.requestAdapter())()');
+ if(gpuAvailable)await exerciseUI('webgpu');
+ else if(process.env.REQUIRE_WEBGPU==='1')throw Error('WebGPU required but unavailable');
  const sampleBackend=async kind=>{
   await evaluate(`(async()=>{
    const canvas=document.createElement('canvas');canvas.id='condition-fixture';canvas.width=canvas.height=256;
@@ -122,6 +142,7 @@ try{
    }return {inside,outside};
   })()`);
   const off=await sample('damaged',false),on=await sample('damaged',true),changed=await difference(off,on);
+  if(captureDir){await writeFile(join(captureDir,kind+'-controlled-off.png'),Buffer.from(off.png,'base64'));await writeFile(join(captureDir,kind+'-controlled-on.png'),Buffer.from(on.png,'base64'));}
   assert.equal(off.fx.conditionMarks,0);assert.equal(on.fx.conditionMarks,10);
   assert.ok(changed.inside>30,'real damage marks visible');assert.equal(changed.outside,0,'only damaged box pixels change');
   for(const mode of ['covered','intact']){
@@ -132,7 +153,7 @@ try{
   console.log('PASS '+kind+' actual damage framebuffer '+JSON.stringify(changed)+'; intact and covered controls exact');
  };
  await sampleBackend('webgl2');
- if(await evaluate('!!navigator.gpu&&(async()=>!!await navigator.gpu.requestAdapter())()'))await sampleBackend('webgpu');
+ if(gpuAvailable)await sampleBackend('webgpu');
  else if(process.env.REQUIRE_WEBGPU==='1')throw Error('WebGPU required but unavailable');
  assert.deepEqual(exceptions,[]);
 }finally{
