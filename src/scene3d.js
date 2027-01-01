@@ -41,7 +41,7 @@ export function sceneSnapshot({world,recovery,sluice,custom,preview,flight,colli
  if(shown){
   const path=shown.points.filter((p,i)=>i%8===0&&p.t<=Math.min(1.5,shown.flightTime));
   path.push(shown.points[Math.min(shown.points.length-1,Math.ceil(Math.min(1.5,shown.flightTime)/(1/180)))]);
-  lines.push({points:path,color:'#ffd28b'});
+  lines.push({points:path,color:'#ffd28b',aimPreview:!flight});
   if(shown.impact){const p=shown.impact.point,r=.11;push('predicted-impact',box(p.x-r,p.y-r,p.z-r,p.x+r,p.y+r,p.z+r),'launcher');}
  }
  if(flight){const p=sampleTrace(flight.path,flight.elapsed),r=.12;push('projectile',box(p.x-r,p.y-r,p.z-r,p.x+r,p.y+r,p.z+r),'launcher');}

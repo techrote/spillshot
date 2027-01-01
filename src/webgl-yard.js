@@ -27,6 +27,15 @@ export function createYardRenderer(canvas){
   gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(...data.background,1);gl.clearDepth(1);gl.clearStencil(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(p);gl.uniformMatrix4fv(matrix,false,view.matrix);gl.uniform1f(clock,seconds);gl.uniform1i(translucent,0);gl.bindVertexArray(vao);
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);gl.bufferData(gl.ARRAY_BUFFER,data.solids,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.solids.length/STRIDE);gl.disable(gl.POLYGON_OFFSET_FILL);
+  // Opaque geometry only: the optional dashed preview is hidden in open
+  // space, visible behind a nearer solid, and never changes the depth buffer.
+  // Render before normal trace lines and translucent liquid compositing.
+  if(data.aimOccluded.length){
+   gl.depthFunc(gl.GREATER);gl.depthMask(false);
+   gl.bufferData(gl.ARRAY_BUFFER,data.aimOccluded,gl.DYNAMIC_DRAW);
+   gl.drawArrays(gl.LINES,0,data.aimOccluded.length/STRIDE);
+   gl.depthMask(true);gl.depthFunc(gl.LEQUAL);
+  }
   if(data.lines.length){gl.bufferData(gl.ARRAY_BUFFER,data.lines,gl.DYNAMIC_DRAW);gl.drawArrays(gl.LINES,0,data.lines.length/STRIDE);}
   if(data.liquid.length){
    gl.bufferData(gl.ARRAY_BUFFER,data.liquid,gl.DYNAMIC_DRAW);
@@ -39,7 +48,7 @@ export function createYardRenderer(canvas){
    gl.drawArrays(gl.TRIANGLES,0,data.liquid.length/STRIDE);
    gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);
   }
-  return {wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
+  return {aimCueSegments:data.aimCueSegments,wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
  }
  return {draw,gl,kind:'webgl2'};
 }

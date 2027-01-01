@@ -10,6 +10,7 @@
     "test:browser": "node tools/browser-smoke.mjs",
     "test:render": "node tools/render-smoke.mjs",
     "test:water-boundary": "node tools/water-boundary-smoke.mjs",
+    "test:aim-cue": "node tools/aim-cue-smoke.mjs",
     "test:looks": "node tools/look-smoke.mjs",
     "test:camera": "node tools/camera-navigation-smoke.mjs",
     "test:destruction": "node --test test/destruction.test.js",

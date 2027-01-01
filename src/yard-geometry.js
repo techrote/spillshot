@@ -8,6 +8,26 @@ const edgePairs=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,
 const rgb=(s,scale=1)=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255*scale);
 const append=(arr,v,c,water=0)=>arr.push(v.x,v.y,v.z,...c,water);
 export const STRIDE=7;
+// Dashed world-space preview only; an independent depth-greater pass decides
+// which fragments are actually occluded. Continuous phase across bends keeps
+// dash density independent of simulation trace sampling or camera orientation.
+function appendAimDashes(arr,points){
+ const dash=.16,gap=.11,cycle=dash+gap,color=[.68,.45,.23];let distance=0,segments=0;
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);
+  if(!(len>1e-8&&Number.isFinite(len)))continue;
+  const at=t=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
+  let cursor=0;
+  while(cursor<len-1e-8){
+   const phase=(distance+cursor)%cycle,on=phase<dash,step=Math.min(len-cursor,(on?dash:cycle)-phase);
+   if(step<=1e-8){cursor+=1e-8;continue;}
+   if(on){append(arr,at(cursor/len),color);append(arr,at((cursor+step)/len),color);segments++;}
+   cursor+=step;
+  }
+  distance+=len;
+ }
+ return segments;
+}
 function corners(b){if(b.corners)return b.corners;const a=b.min,z=b.max;
  return [{x:a.x,y:a.y,z:a.z},{x:z.x,y:a.y,z:a.z},{x:z.x,y:a.y,z:z.z},{x:a.x,y:a.y,z:z.z},{x:a.x,y:z.y,z:a.z},{x:z.x,y:z.y,z:a.z},{x:z.x,y:z.y,z:z.z},{x:a.x,y:z.y,z:z.z}];
 }
@@ -19,8 +39,8 @@ function depthColor(c,thickness,below){
  const deep=[c[0]*.28,c[1]*.62,Math.min(1,c[2]*.96+.045)];
  return c.map((v,i)=>v+(deep[i]-v)*strength);
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true}={}){
- const solids=[],liquid=[],lines=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0;
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true}={}){
+ const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0;
  const lighting=resolveLook(look);
  for(const b of scene.solids){
   const v=corners(b),wet=b.material==='water';
@@ -64,7 +84,10 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    }
   }
  }
- for(const l of scene.lines)for(let i=1;i<l.points.length;i++){append(lines,l.points[i-1],rgb(l.color));append(lines,l.points[i],rgb(l.color));}
+ for(const l of scene.lines){
+  for(let i=1;i<l.points.length;i++){append(lines,l.points[i-1],rgb(l.color));append(lines,l.points[i],rgb(l.color));}
+  if(aimCue&&l.aimPreview===true)aimCueSegments+=appendAimDashes(aimOccluded,l.points);
+ }
  if(impacts)for(const {point,age} of (scene.effects??[]).slice(-12)){
   if(!(age>=0&&age<1.2))continue;
   const fade=1-age/1.2,r=.12+age*.68;
@@ -75,5 +98,5 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    append(lines,p(i*Math.PI/10),color);append(lines,p((i+1)*Math.PI/10),color);
   }
  }
- return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
+ return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }
