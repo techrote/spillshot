@@ -8,6 +8,10 @@ const v=(x,y,z)=>({x,y,z});
 const box=(x,y,z,X,Y,Z)=>({min:v(x,y,z),max:v(X,Y,Z)});
 export function sceneSnapshot({world,recovery,sluice,custom,preview,flight,colliders}){
  const solids=[],lines=[];
+ // A dent survives the impact pulse and belongs to a surviving real part,
+ // not the debris or the projectile. The event history is authoritative.
+ const dents=new Map();
+ for(const e of world.events??[])if(e.type==='dent')dents.set(e.id,(dents.get(e.id)??0)+1);
  const push=(id,b,material,extra={})=>solids.push({id,min:{...b.min},max:{...b.max},material,color:palette[material]??palette.static,...extra});
  const w=BOARD.width/2,d=BOARD.depth/2,t=recovery?(recovery.layout?.trench??(sluice?SLUICE_TRENCH:TRENCH)):null;
  push('base',box(-w,-1.05,-d,w,-.85,d),'base');
@@ -22,7 +26,7 @@ export function sceneSnapshot({world,recovery,sluice,custom,preview,flight,colli
  for(const b of colliders){
   if(['deck','cargo-ramp','ground','trench-floor'].includes(b.id)||recovery?.pods.some(p=>p.id===b.id))continue;
   const p=world.parts.get(b.id);
-  push(b.id,b,p?.material??b.material??(b.id.includes('latch')||b.id.includes('gate')?'joint':'static'),{damage:p?.hp??null});
+  push(b.id,b,p?.material??b.material??(b.id.includes('latch')||b.id.includes('gate')?'joint':'static'),{damage:p?.hp??null,dents:p&&!p.broken?(dents.get(p.id)??0):0});
  }
  if(recovery){
   const D=custom?recovery.layout.deck:sluice?SLUICE_DECK:DECK;

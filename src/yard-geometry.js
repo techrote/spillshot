@@ -39,8 +39,25 @@ function depthColor(c,thickness,below){
  const deep=[c[0]*.28,c[1]*.62,Math.min(1,c[2]*.96+.045)];
  return c.map((v,i)=>v+(deep[i]-v)*strength);
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true}={}){
- const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0;
+// Inlaid graphic condition marks: one dark slash with warm lip for each
+// surviving dent, capped at four per face. The top and four sides follow
+// the *current* box pose. No collision, fracture or impact point is inferred.
+function conditionFace(arr,p,count){
+ const [o,u,,v]=p,n=faceNormal(p);
+ const du=[u.x-o.x,u.y-o.y,u.z-o.z],dv=[v.x-o.x,v.y-o.y,v.z-o.z];
+ if(Math.hypot(...du)<.035||Math.hypot(...dv)<.035)return 0;
+ const pt=(x,y)=>({x:o.x+du[0]*x+dv[0]*y+n[0]*.0015,y:o.y+du[1]*x+dv[1]*y+n[1]*.0015,z:o.z+du[2]*x+dv[2]*y+n[2]*.0015});
+ const quad=(q,c)=>{for(const i of [0,1,2,0,2,3])append(arr,pt(...q[i]),c);};
+ // A compact, stable cluster: adding a mark never relocates earlier ones.
+ for(let k=0;k<count;k++){
+  const x=.24+k*.15;
+  quad([[x,.38],[x+.045,.38],[x+.13,.62],[x+.085,.62]],[.115,.13,.145]);
+  quad([[x+.045,.38],[x+.062,.38],[x+.147,.62],[x+.13,.62]],[.86,.55,.28]);
+ }
+ return count;
+}
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true}={}){
+ const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0,conditionMarks=0;
  const lighting=resolveLook(look);
  for(const b of scene.solids){
   const v=corners(b),wet=b.material==='water';
@@ -67,6 +84,14 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
   }
   // Top seams of adjacent liquid cells would form an artificial wire grid.
   if(outlines&&!wet)for(const [a,z] of edgePairs){const edge=rgb(b.color,.36);append(lines,v[a],edge);append(lines,v[z],edge);}
+ }
+ // Render actual damage after the base surfaces. Surface-normal offset
+ // keeps the marks on the box instead of an always-visible screen overlay.
+ // Existing opaque depth still blocks any mark behind another solid.
+ if(condition)for(const b of scene.solids){
+  if(!Number.isSafeInteger(b.dents)||b.dents<=0||b.material==='water'||!b.min||!b.max||b.corners)continue;
+  const v=corners(b),count=Math.min(4,b.dents);
+  for(const face of faces.slice(1))conditionMarks+=conditionFace(solids,face.map(j=>v[j]),count);
  }
  // Near-contact silhouettes are clipped to real solid receiver slabs.
  if(lighting&&shadows){
@@ -98,5 +123,5 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    append(lines,p(i*Math.PI/10),color);append(lines,p((i+1)*Math.PI/10),color);
   }
  }
- return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
+ return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }

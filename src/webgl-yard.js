@@ -48,7 +48,7 @@ export function createYardRenderer(canvas){
    gl.drawArrays(gl.TRIANGLES,0,data.liquid.length/STRIDE);
    gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);
   }
-  return {aimCueSegments:data.aimCueSegments,wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
+  return {aimCueSegments:data.aimCueSegments,conditionMarks:data.conditionMarks,wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
  }
  return {draw,gl,kind:'webgl2'};
 }
