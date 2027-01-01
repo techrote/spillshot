@@ -1,5 +1,6 @@
 // Original shared mesh assembly for the WebGPU and WebGL2 tabletop renderers.
 // All positions and effect witnesses come from the authoritative snapshot.
+import {buildImpactBursts} from "./impact-burst.js";
 import {resolveLook,faceNormal,shadeFace,shadowPolygon} from "./yard-look.js";
 const faces=[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]];
 const shades=[.48,1,.72,.56,.83,.66];
@@ -131,7 +132,7 @@ function appendMotionAccents(arr,boxes){
  }
  return segments;
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false,cargoBadges=false,motionAccents=false}={}){
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false,cargoBadges=false,motionAccents=false,impactBursts=false}={}){
  const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0,conditionMarks=0,shorelineEdges=0,cargoBadgeFaces=0;
  const lighting=resolveLook(look);
  for(const b of scene.solids){
@@ -210,5 +211,8 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
   }
  }
  const motionStreaks=motionAccents?appendMotionAccents(lines,scene.solids):0;
- return {motionStreaks,solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,cargoBadgeFaces,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
+ const burst=impactBursts?buildImpactBursts(scene.effects):{vertices:[],rays:0,events:0};
+ // Ordinary opaque depth and the later wet-shell pass occlude these marks.
+ solids.push(...burst.vertices);
+ return {burstRays:burst.rays,burstEvents:burst.events,motionStreaks,solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,cargoBadgeFaces,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }

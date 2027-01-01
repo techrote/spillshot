@@ -20,6 +20,7 @@
     "build:wet-blood": "node tools/build-wet-blood.mjs",
     "build:wet-rust": "node tools/build-wet-rust.mjs",
     "test:wet-wasm": "node tools/compare-wet.mjs",
-    "test:motion-accents": "node tools/motion-accents-smoke.mjs"
+    "test:motion-accents": "node tools/motion-accents-smoke.mjs",
+    "test:impact-burst": "node tools/impact-burst-smoke.mjs"
   }
 }

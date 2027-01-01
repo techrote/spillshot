@@ -69,7 +69,7 @@ export function applyImpact(world,hit){
  p.hp=Math.max(0,p.hp-1);
  const broken=p.hp===0;
  // Both real dents and fractures emit a presentation-only local witness.
- world.effects.push({point:{...hit.point},age:0,material:p.material});
+ world.effects.push({point:{...hit.point},age:0,material:p.material,kind:broken?'fracture':'dent'});
  if(broken){
   p.broken=true;p.falling=false;
   shed(world,p,p.chunk?12:p.material==='infill'?5:11,hit.point);
