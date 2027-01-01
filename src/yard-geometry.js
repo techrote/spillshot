@@ -39,6 +39,29 @@ function depthColor(c,thickness,below){
  const deep=[c[0]*.28,c[1]*.62,Math.min(1,c[2]*.96+.045)];
  return c.map((v,i)=>v+(deep[i]-v)*strength);
 }
+// A graphic water-edge rim, not extra water or a second translucent layer.
+// Only a top surface with an actual exposed side and meaningful measured
+// height step qualifies. Partition the existing top quad into non-overlapping
+// rectangles, including corners exactly once. No grid on equal-height cells.
+function appendWetRim(dest,b,color,water){
+ if(!Array.isArray(b.boundaryFaces)||!b.min||!b.max)return 0;
+ const {min:a,max:q}=b,w=q.x-a.x,d=q.z-a.z;
+ if(![a.x,q.x,a.z,q.z,q.y,w,d].every(Number.isFinite)||w<=0||d<=0)return 0;
+ const edge=new Set(b.boundaryFaces.filter(({face,minY})=>face>=2&&face<=5&&Number.isFinite(minY)&&minY>=a.y-1e-8&&q.y-minY>=.035).map(f=>f.face));
+ if(!edge.size)return 0;
+ const inset=Math.min(.062,w*.18,d*.18);
+ const xs=[a.x,...(edge.has(5)?[a.x+inset]:[]),...(edge.has(3)?[q.x-inset]:[]),q.x];
+ const zs=[a.z,...(edge.has(2)?[a.z+inset]:[]),...(edge.has(4)?[q.z-inset]:[]),q.z];
+ const rim=color.map((c,i)=>c*.43+[.66,.93,.86][i]*.57);
+ for(let x=0;x<xs.length-1;x++)for(let z=0;z<zs.length-1;z++){
+  const isRim=(x===0&&edge.has(5))||(x===xs.length-2&&edge.has(3))||
+   (z===0&&edge.has(2))||(z===zs.length-2&&edge.has(4));
+  const pt=(x,z)=>({x,y:q.y,z});
+  const v=[pt(xs[x],zs[z]),pt(xs[x],zs[z+1]),pt(xs[x+1],zs[z+1]),pt(xs[x+1],zs[z])];
+  for(const i of [0,1,2,0,2,3])append(dest,v[i],isRim?rim:color,water);
+ }
+ return edge.size;
+}
 // Inlaid graphic condition marks: one dark slash with warm lip for each
 // surviving dent, capped at four per face. The top and four sides follow
 // the *current* box pose. No collision, fracture or impact point is inferred.
@@ -56,8 +79,8 @@ function conditionFace(arr,p,count){
  }
  return count;
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true}={}){
- const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0,conditionMarks=0;
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false}={}){
+ const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0,conditionMarks=0,shorelineEdges=0;
  const lighting=resolveLook(look);
  for(const b of scene.solids){
   const v=corners(b),wet=b.material==='water';
@@ -76,6 +99,11 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    if(wet&&translucent)waterFaces++;
    const tinted=wet&&depthTint&&b.min&&b.max&&Number.isFinite(b.depthBottom)&&Number.isFinite(b.depthTop)&&b.depthBottom<=b.min.y&&b.depthTop>=b.max.y&&b.depthTop>=b.depthBottom;
    if(tinted)depthTintFaces++;
+   if(wet&&i===1&&shoreline){
+    const surfaceColor=tinted?depthColor(color,b.depthTop-b.depthBottom,0):color;
+    const count=appendWetRim(dest,b,surfaceColor,water);
+    if(count){shorelineEdges+=count;continue;}
+   }
    for(const index of [0,1,2,0,2,3]){
     const p=points[index];
     const c=tinted?depthColor(color,b.depthTop-b.depthBottom,b.depthTop-p.y):color;
@@ -123,5 +151,5 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
    append(lines,p(i*Math.PI/10),color);append(lines,p((i+1)*Math.PI/10),color);
   }
  }
- return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
+ return {solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }
