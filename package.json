@@ -23,6 +23,7 @@
     "test:motion-accents": "node tools/motion-accents-smoke.mjs",
     "test:material-prints": "node tools/material-prints-smoke.mjs",
     "test:impact-burst": "node tools/impact-burst-smoke.mjs",
-    "test:depth-wash": "node tools/depth-wash-smoke.mjs"
+    "test:depth-wash": "node tools/depth-wash-smoke.mjs",
+    "test:relay": "node tools/relay-smoke.mjs"
   }
 }

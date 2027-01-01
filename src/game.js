@@ -5,6 +5,7 @@ import {stepSluice,sluiceSummary,sluiceWater,findSluiceShot,SLUICE_DECK,SLUICE_T
 import {chooseWetBackend,jsBackend} from './wet-backend.js';
 import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult,campaignSummary} from './campaign.js';
 import {createCamera,cameraView,pickBox} from './camera3d.js';
+import {createRelay,observeRelay,relayLabel} from './relay.js';
 import {sceneSnapshot} from './scene3d.js';
 import {createYardRenderer} from './webgl-yard.js';
 import {createGpuYardRenderer} from './webgpu-yard.js';
@@ -67,7 +68,7 @@ let towerShots=0,towerOutcome=null;
 let storage;try{storage=window.localStorage;}catch{}
 let records=readProgress(storage);
 const contractSummary=()=>sluice?sluiceSummary(recovery):recoverySummary(recovery);
-let recovery=newRecovery(),world=recovery?.world??createDestruction();
+let recovery=newRecovery(),world=recovery?.world??createDestruction(),relay=createRelay(activeStage.id);
 const colliders=()=>recovery?recoveryColliders(recovery):getColliders(world);
 const moving=()=>recovery?recoveryMoving(recovery):structureMoving(world);
 const canFire=()=>!flight&&(!tower||(!towerOutcome&&towerShots<3))&&(recovery?canLaunch(recovery):!structureMoving(world));
@@ -270,7 +271,7 @@ function paint(){
  }
 }
 function reset(){
- pointer=null;camera.thaw();orbit=null;pinch=null;touches.clear();flight=null;impact=null;towerShots=0;towerOutcome=null;recovery=newRecovery();world=recovery?.world??createDestruction();aim={...defaultTarget};power=.58;loft=32*Math.PI/180;$('#loft').value='32';$('#loft-value').textContent='32°';setupPreview();updateRecoveryUI();campaignUI();
+ pointer=null;camera.thaw();orbit=null;pinch=null;touches.clear();flight=null;impact=null;towerShots=0;towerOutcome=null;recovery=newRecovery();world=recovery?.world??createDestruction();relay=createRelay(activeStage.id);aim={...defaultTarget};power=.58;loft=32*Math.PI/180;$('#loft').value='32';$('#loft-value').textContent='32°';setupPreview();updateRecoveryUI();campaignUI();
  canvas.dataset.structure=JSON.stringify(summarize(world));
  $('#status').textContent='Ready. Pull from the launcher, aim and release.';
 }
@@ -453,6 +454,16 @@ function updateRecoveryUI(){
  if(sluice){
   $('#fluid-status').textContent=wetBackend.name+' · '+(s.fluid.open?'Breached':'Sealed')+' · '+Math.round(s.fluid.total?s.fluid.escaped/s.fluid.total*100:0)+'% water outside cistern';
   $('#foot-status').textContent=s.fluid.contacts+' bonded footing contacts · '+s.fluid.eroded+' wetted clay · '+s.fluid.slumped+' shed grains';
+ }
+ $('#relay-panel').hidden=!relay;
+ if(relay){
+  observeRelay(relay,recovery);
+  $('#relay-title').textContent=relay.title;
+  const label=relayLabel(relay),status=$('#relay-status');
+  if(status.textContent!==label)status.textContent=label;
+  $('#relay-progress').textContent=relay.completed+' / 3 stages';
+  $('#relay-panel').dataset.state=relay.state;
+  canvas.dataset.relay=JSON.stringify(relay);
  }
  canvas.dataset.recovery=JSON.stringify(s);
 }

@@ -11,3 +11,5 @@
 .render-options summary{cursor:pointer;color:#f4c184}.render-options label{font-size:.84rem;margin-top:5px}.render-options input{width:auto;margin:0 .45em 0 0}
 
 .render-options select{width:100%;margin:.35em 0 .45em;padding:.45em;background:#10191e;color:#e9e7df;border:1px solid #547079}
+
+#relay-panel{border-left:3px solid #f0b66d}#relay-panel[data-state="complete"]{border-color:#75ccad;background:#29463f}#relay-panel[data-state="missed"]{border-color:#819699}#relay-panel #relay-progress{font-weight:700;color:#f4c184;margin:0}#relay-panel #relay-status{line-height:1.35}
