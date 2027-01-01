@@ -1,5 +1,6 @@
 // Original shared mesh assembly for the WebGPU and WebGL2 tabletop renderers.
 // All positions and effect witnesses come from the authoritative snapshot.
+import {buildCargoEchoes} from "./cargo-echo.js";
 import {buildImpactBursts} from "./impact-burst.js";
 import {buildMaterialPrints} from "./material-prints.js";
 import {createDepthWash} from "./depth-wash.js";
@@ -134,7 +135,7 @@ function appendMotionAccents(arr,boxes){
  }
  return segments;
 }
-export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false,cargoBadges=false,motionAccents=false,impactBursts=false,materialPrints=false,depthWash=false,depthView=null}={}){
+export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,translucent=true,look="classic",shadows=false,depthTint=true,aimCue=true,condition=true,shoreline=false,cargoBadges=false,motionAccents=false,impactBursts=false,materialPrints=false,depthWash=false,cargoEcho=false,depthView=null}={}){
  const solids=[],liquid=[],lines=[],aimOccluded=[];let wetFaces=0,pulses=0,waterFaces=0,litFaces=0,shadowPolygons=0,depthTintFaces=0,aimCueSegments=0,conditionMarks=0,shorelineEdges=0,cargoBadgeFaces=0;
  const lighting=resolveLook(look),wash=depthWash?createDepthWash(depthView,lighting):null;
  let depthWashFaces=0;
@@ -222,5 +223,6 @@ export function buildYardGeometry(scene,{optics=true,outlines=true,impacts=true,
  const burst=impactBursts?buildImpactBursts(scene.effects):{vertices:[],rays:0,events:0};
  // Ordinary opaque depth and the later wet-shell pass occlude these marks.
  solids.push(...burst.vertices);
- return {depthWashFaces,materialPrintFaces:prints.markedFaces,materialPrintTriangles:prints.triangles,materialPrintCounts:prints.counts,burstRays:burst.rays,burstEvents:burst.events,motionStreaks,solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,cargoBadgeFaces,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
+ const echo=cargoEcho?buildCargoEchoes(scene.solids,depthView):{vertices:[],cargo:0,segments:0};
+ return {cargoEchoCargo:echo.cargo,cargoEchoSegments:echo.segments,cargoOccluded:new Float32Array(echo.vertices),depthWashFaces,materialPrintFaces:prints.markedFaces,materialPrintTriangles:prints.triangles,materialPrintCounts:prints.counts,burstRays:burst.rays,burstEvents:burst.events,motionStreaks,solids:new Float32Array(solids),liquid:new Float32Array(liquid),lines:new Float32Array(lines),aimOccluded:new Float32Array(aimOccluded),aimCueSegments,conditionMarks,shorelineEdges,cargoBadgeFaces,wetFaces,pulses,waterFaces,litFaces,shadowPolygons,depthTintFaces,look:lighting?look:"classic",background:lighting?.background??[.075,.12,.15]};
 }

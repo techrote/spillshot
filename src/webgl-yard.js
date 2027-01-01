@@ -30,10 +30,11 @@ export function createYardRenderer(canvas){
   // Opaque geometry only: the optional dashed preview is hidden in open
   // space, visible behind a nearer solid, and never changes the depth buffer.
   // Render before normal trace lines and translucent liquid compositing.
-  if(data.aimOccluded.length){
+  if(data.aimOccluded.length||data.cargoOccluded.length){
    gl.depthFunc(gl.GREATER);gl.depthMask(false);
-   gl.bufferData(gl.ARRAY_BUFFER,data.aimOccluded,gl.DYNAMIC_DRAW);
-   gl.drawArrays(gl.LINES,0,data.aimOccluded.length/STRIDE);
+   for(const cue of [data.aimOccluded,data.cargoOccluded])if(cue.length){
+    gl.bufferData(gl.ARRAY_BUFFER,cue,gl.DYNAMIC_DRAW);gl.drawArrays(gl.LINES,0,cue.length/STRIDE);
+   }
    gl.depthMask(true);gl.depthFunc(gl.LEQUAL);
   }
   if(data.lines.length){gl.bufferData(gl.ARRAY_BUFFER,data.lines,gl.DYNAMIC_DRAW);gl.drawArrays(gl.LINES,0,data.lines.length/STRIDE);}
@@ -48,7 +49,7 @@ export function createYardRenderer(canvas){
    gl.drawArrays(gl.TRIANGLES,0,data.liquid.length/STRIDE);
    gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);
   }
-  return {depthWashFaces:data.depthWashFaces,materialPrintFaces:data.materialPrintFaces,materialPrintTriangles:data.materialPrintTriangles,materialPrintCounts:data.materialPrintCounts,burstRays:data.burstRays,burstEvents:data.burstEvents,motionStreaks:data.motionStreaks,aimCueSegments:data.aimCueSegments,conditionMarks:data.conditionMarks,shorelineEdges:data.shorelineEdges,cargoBadgeFaces:data.cargoBadgeFaces,wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
+  return {cargoEchoCargo:data.cargoEchoCargo,cargoEchoSegments:data.cargoEchoSegments,depthWashFaces:data.depthWashFaces,materialPrintFaces:data.materialPrintFaces,materialPrintTriangles:data.materialPrintTriangles,materialPrintCounts:data.materialPrintCounts,burstRays:data.burstRays,burstEvents:data.burstEvents,motionStreaks:data.motionStreaks,aimCueSegments:data.aimCueSegments,conditionMarks:data.conditionMarks,shorelineEdges:data.shorelineEdges,cargoBadgeFaces:data.cargoBadgeFaces,wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
  }
  return {draw,gl,kind:'webgl2'};
 }

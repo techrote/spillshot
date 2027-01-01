@@ -79,7 +79,7 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
   blend.depthStencil.stencilFront=blend.depthStencil.stencilBack={compare:'equal',passOp:'zero'};
   const waterBlend=await device.createRenderPipelineAsync(blend);
   let depth=null,w=0,h=0,alive=true;
-  const slots=Array.from({length:4},()=>({buffer:null,capacity:0}));
+  const slots=Array.from({length:5},()=>({buffer:null,capacity:0}));
   function upload(data,i){
    if(!data.length)return null;
    const slot=slots[i];
@@ -93,7 +93,7 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
    if(w!==canvas.width||h!==canvas.height){depth?.destroy();w=canvas.width;h=canvas.height;depth=device.createTexture({size:[w,h],format:'depth24plus-stencil8',usage:GPUTextureUsage.RENDER_ATTACHMENT});}
    const data=buildYardGeometry(scene,{...options,depthView:view}),u=new Float32Array(24);
    u.set(view.matrix);u[16]=seconds;device.queue.writeBuffer(uniform,0,u);
-   const solids=upload(data.solids,0),lines=upload(data.lines,1),liquid=upload(data.liquid,2),aimOccluded=upload(data.aimOccluded,3);
+   const solids=upload(data.solids,0),lines=upload(data.lines,1),liquid=upload(data.liquid,2),aimOccluded=upload(data.aimOccluded,3),cargoOccluded=upload(data.cargoOccluded,4);
    const encoder=device.createCommandEncoder();
    const pass=encoder.beginRenderPass({colorAttachments:[{view:context.getCurrentTexture().createView(),clearValue:{r:data.background[0],g:data.background[1],b:data.background[2],a:1},loadOp:'clear',storeOp:'store'}],
     depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store',stencilClearValue:0,stencilLoadOp:'clear',stencilStoreOp:'discard'}});
@@ -102,6 +102,7 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
    // Only fragments occluded by opaque geometry get the muted dash. Normal
    // trace still depth-tests independently; the cue never writes depth.
    if(aimOccluded){pass.setPipeline(occludedPipeline);pass.setVertexBuffer(0,aimOccluded);pass.draw(data.aimOccluded.length/STRIDE);}
+   if(cargoOccluded){pass.setPipeline(occludedPipeline);pass.setVertexBuffer(0,cargoOccluded);pass.draw(data.cargoOccluded.length/STRIDE);}
    if(lines){pass.setPipeline(linePipeline);pass.setVertexBuffer(0,lines);pass.draw(data.lines.length/STRIDE);}
    if(liquid){
     // Opaque depth (including lines) is already present. Only a visible
@@ -110,7 +111,7 @@ export async function createGpuYardRenderer(canvas,gpu,onLost){
     pass.setStencilReference(1);pass.setVertexBuffer(0,liquid);pass.setPipeline(waterDepth);pass.draw(data.liquid.length/STRIDE);
     pass.setPipeline(waterBlend);pass.draw(data.liquid.length/STRIDE);
    }
-   pass.end();device.queue.submit([encoder.finish()]);return {depthWashFaces:data.depthWashFaces,materialPrintFaces:data.materialPrintFaces,materialPrintTriangles:data.materialPrintTriangles,materialPrintCounts:data.materialPrintCounts,burstRays:data.burstRays,burstEvents:data.burstEvents,motionStreaks:data.motionStreaks,aimCueSegments:data.aimCueSegments,conditionMarks:data.conditionMarks,shorelineEdges:data.shorelineEdges,cargoBadgeFaces:data.cargoBadgeFaces,wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
+   pass.end();device.queue.submit([encoder.finish()]);return {cargoEchoCargo:data.cargoEchoCargo,cargoEchoSegments:data.cargoEchoSegments,depthWashFaces:data.depthWashFaces,materialPrintFaces:data.materialPrintFaces,materialPrintTriangles:data.materialPrintTriangles,materialPrintCounts:data.materialPrintCounts,burstRays:data.burstRays,burstEvents:data.burstEvents,motionStreaks:data.motionStreaks,aimCueSegments:data.aimCueSegments,conditionMarks:data.conditionMarks,shorelineEdges:data.shorelineEdges,cargoBadgeFaces:data.cargoBadgeFaces,wetFaces:data.wetFaces,pulses:data.pulses,waterFaces:data.waterFaces,litFaces:data.litFaces,shadowPolygons:data.shadowPolygons,depthTintFaces:data.depthTintFaces,look:data.look};
   },dispose(){alive=false;depth?.destroy();for(const s of slots)s.buffer?.destroy();uniform.destroy();context.unconfigure();device.destroy();}};
  }catch(error){device.destroy();throw error;}
 }
