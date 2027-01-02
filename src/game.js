@@ -10,12 +10,22 @@ import {createRelay,observeRelay,relayLabel} from './relay.js';
 import {sceneSnapshot} from './scene3d.js';
 import {createYardRenderer} from './webgl-yard.js';
 import {createGpuYardRenderer} from './webgpu-yard.js';
+import {APPEARANCE_DEFAULT,APPEARANCE_TOGGLES,readAppearance,writeAppearance} from './appearance.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 const camera=createCamera(), touches=new Map();let orbit=null,pinch=null,renderer=null;
 let glCanvas=null,initialized=false,solverStopped=false;
 const requestedRender=new URLSearchParams(location.search).get('render');
-const options={optics:true,outlines:true,impacts:true,translucent:true,depthTint:true,shoreline:true,aimCue:true,condition:true,cargoBadges:true,cargoEcho:true,motionAccents:true,impactBursts:true,materialPrints:true,depthWash:true,shadows:true,look:"workshop"};
+let appearanceStorage;try{appearanceStorage=window.localStorage;}catch{}
+const appearance=readAppearance(appearanceStorage),options=appearance.options;
+function syncAppearance(){
+ for(const key of APPEARANCE_TOGGLES)$('#fx-'+key).checked=options[key];
+ $('#fx-look').value=options.look;
+}
+function persistAppearance(){
+ const saved=writeAppearance(appearanceStorage,options);
+ $('#fx-storage-status').textContent=saved?'Appearance saved on this browser.':'Appearance changed for this visit only.';
+}
 function freshRenderCanvas(){
  const c=document.createElement?.('canvas');if(c){c.className='yard-3d';c.setAttribute('aria-hidden','true');}return c;
 }
@@ -57,8 +67,11 @@ if(requestedRender!=='canvas'&&document.createElement){
 }
 present();
 $('#home-camera').onclick=()=>{if(!solverStopped)camera.home();};
-for(const key of Object.keys(options).filter(key=>key!=='look'))$('#fx-'+key).addEventListener('change',e=>{options[key]=e.target.checked;});
-$('#fx-look').addEventListener('change',e=>{options.look=e.target.value;});
+syncAppearance();
+$('#fx-storage-status').textContent=appearance.restored?'Saved appearance restored.':'Appearance settings are independent of your yard.';
+for(const key of APPEARANCE_TOGGLES)$('#fx-'+key).addEventListener('change',e=>{options[key]=e.target.checked;persistAppearance();});
+$('#fx-look').addEventListener('change',e=>{options.look=e.target.value;persistAppearance();});
+$('#fx-reset').addEventListener('click',()=>{Object.assign(options,APPEARANCE_DEFAULT);syncAppearance();persistAppearance();});
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
 const mode=new URLSearchParams(location.search).get('mode');
 const tower=mode==='tower',practice=mode==='practice'||tower,sluice=mode==='sluice';

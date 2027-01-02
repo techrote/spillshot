@@ -21,3 +21,5 @@
 .orbit-guide .axis-x{color:#f3a363}.orbit-guide .axis-z{color:#73c9c9}.orbit-guide .axis-y{color:#e8e0b4}.orbit-guide [data-away="true"]{opacity:.6}.orbit-guide [data-away="true"] line{stroke-dasharray:3 2}.orbit-guide [data-edge="true"] text{display:none}
 .orbit-elevation,.orbit-mode{display:block;font:700 10px/1.2 ui-monospace,monospace;white-space:nowrap}.orbit-elevation{color:#b5ccce}.orbit-mode{margin-top:3px;color:#a7d9b2}.orbit-guide[data-mode="unsafe"] .orbit-mode{color:#f3b16b}.orbit-guide[data-mode="locked"] .orbit-mode{color:#ffdc92}
 @media(max-width:470px){.orbit-guide{right:7px;top:35px;width:91px;padding:3px}.orbit-mode,.orbit-elevation{font-size:9px}}
+.render-options #fx-reset{display:block;width:100%;margin:.8em 0 .4em;padding:.55em .7em;background:#34545b;color:#e4ece7;font-size:.8rem;font-weight:700;border:1px solid #547079}
+.render-options #fx-storage-status{display:block;font-size:.74rem;min-height:1.2em}
