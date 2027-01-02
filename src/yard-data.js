@@ -46,7 +46,14 @@ export const DRY_YARDS=Object.freeze([
  box('chute-stop','Reinforced stop','infill',2,[-2.12,0,.97],[-.7,1.85,1.30]),
  box('chute-left','Service post','steel',4,[-3.5,0,-1.3],[-3.18,2.7,2.3]),box('chute-right','Service post','steel',4,[3.18,0,-.3],[3.5,2.2,2.3])],
  cargo:[cargo('chute-amber','Amber',-1.4,1.55+POD_RADIUS,2.45,'deck'),cargo('chute-teal','Teal',1.4,1.55+POD_RADIUS,2.45,'deck')],
- hints:['chute-lock','chute-stop'],aimHints:{'chute-lock':[1.885,.71,.26,60],'chute-stop':[-1.41,1.3,.28,21]}}
+ hints:['chute-lock','chute-stop'],aimHints:{'chute-lock':[1.885,.71,.26,60],'chute-stop':[-1.41,1.3,.28,21]}},
+ {id:'double-dispatch',name:'09 · Double Dispatch',title:'THE DOUBLE DISPATCH',brief:'Recover both pods along separate aprons. Keep all three guide rails intact for the optional clean dispatch.',help:'Amber and Teal each have a clear approach to the shared basin. Transfer either cargo first. No support release is necessary. For the optional clean dispatch, settle one pod per action and leave all guide rails undamaged.',
+ trench:{x0:-3.15,x1:3.15,z0:-2.5,z1:.95,floor:-.7},deck:null,hinge:null,locks:[],
+ solids:[box('dispatch-divider','Central guide','steel',4,[-.35,0,.98],[.35,.7,2.5]),
+ box('dispatch-west','West guide','steel',4,[-3.45,0,-2.55],[-3.15,1.0,2.7]),
+ box('dispatch-east','East guide','steel',4,[3.15,0,-2.55],[3.45,1.0,2.7])],
+ cargo:[cargo('dispatch-amber','Amber',-1.3,POD_RADIUS,1.6,'ground'),cargo('dispatch-teal','Teal',1.3,POD_RADIUS,2.0,'ground')],
+ hints:['dispatch-amber','dispatch-teal']}
 ]);
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const inBoard=(x,z)=>Math.abs(x)<=BOARD.width/2&&Math.abs(z)<=BOARD.depth/2;

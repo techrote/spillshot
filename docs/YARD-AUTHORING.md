@@ -33,7 +33,7 @@ is winnable, detect every possible solid overlap, or allow arbitrary
 launchers, fluid worlds and custom objectives. Authoring is source editing,
 not a new interactive editor. Use `node --test test/yard-data.test.js`,
 then test new positive and matched negative shot paths and the actual
-browser picker/retry. The four authored examples use unchanged scoring,
+browser picker/retry. The six authored examples use unchanged scoring,
 three-shot budget, physics substeps and real first-contact ballistics.
 
 Baffle Run uses two hits against one actual 2-HP screen and a subsequent real cargo nudge. Removing the screen does not move cargo, and a low approach hits the surviving screen until it fractures. A cargo hint identifies the pod, not a scripted movement.
@@ -41,3 +41,5 @@ Baffle Run uses two hits against one actual 2-HP screen and a subsequent real ca
 Cascade Cradle uses a real intermediate support contact: removing the high shelf does not itself recover Amber, which settles on the lower cradle. The lower shelf may also be removed first while the upper one still supports the pod. The third optional hint is only shown for stages with three validated targets; it uses the same swept ballistic path.
 
 Split Chute tests gravity-driven lateral obstruction, rather than a shelf trigger: a downstream wall physically holds Amber on the inclined deck. Its negligible downstream rebound settles at the fully lowered stop, then gravity resumes after real fracture. Teal rolls down its unobstructed lane.
+
+Double Dispatch is a deliberately cargo-only toy yard: two separate ground aprons divide around a central guide into a broad common recessed basin, with intact outer guide rails. Both orders of ordinary cargo transfer physically settle correctly. Its optional two-stage clean dispatch checks actual settled cargo and unchanged guide health; misses or guide contact invalidate only the optional challenge, never ordinary scoring.

@@ -73,18 +73,18 @@ the same score and retry controls, and exact authored reset. The dry yard and
 `?mode=practice` remain available. The small grid uses the original JS donor
 transport and edits rather than a giant second quarry or a timed event.
 
-### Eight-yard campaign (issue #5)
+### Nine-yard campaign (issue #5)
 Choose a yard with the selector above the canvas: **Breaking Yard** (separate
 three-shot structural contract), **Salvage Yard** (the retained default),
 **Sluice Yard** (the retained wet contract), **Twin Lock** (two breakable locks
-on a shared deck), **Drop Gantry** (two independent gravity drops), **Baffle Run** (reinforced screen then horizontal cargo transfer), **Cascade Cradle** (a falling pod caught by a lower shelf, then separate apron cargo transfer), **Split Chute** (tilted cargo caught by a reinforced stop), or the unlimited structural
+on a shared deck), **Drop Gantry** (two independent gravity drops), **Baffle Run** (reinforced screen then horizontal cargo transfer), **Cascade Cradle** (a falling pod caught by a lower shelf, then separate apron cargo transfer), **Split Chute** (tilted cargo caught by a reinforced stop), **Double Dispatch** (two independent ground-apron cargo transfers with an optional undamaged-guide challenge), or the unlimited structural
 practice sandbox. Every yard is selectable immediately. A successful
 contract enables the next yard; your best score and shot count stay on this
 browser, including across retries and reloads. Practice and failed attempts
-do not award progression. All eight local wins reveal the campaign completion total and replay link. Clearing the final yard out of order instead links to the first unfinished yard. If browser storage is unavailable, the game still
+do not award progression. All nine local wins reveal the campaign completion total and replay link. Clearing the final yard out of order instead links to the first unfinished yard. If browser storage is unavailable, the game still
 runs and tracks bests in memory for that page.
 
-Stage registration is in `src/campaign.js`. Five authored dry stages share the
+Stage registration is in `src/campaign.js`. Six authored dry stages share the
 validated data-only definitions and factory in `src/yard-data.js`; they have
 independent editable boxes, cargo and trench geometry, an optional hinge/
 deck, finite health, lock references, and at most two cargo pods. Existing
@@ -108,7 +108,7 @@ If the default port 41877 is occupied, close the other server or pass an
 alternate port (e.g. `node tools/open-evaluator.mjs 41911`). The manual
 `--no-open` option prints the same local URL without opening a browser.
 
-Choose any of the eight numbered campaign yards in the picker; use the
+Choose any of the nine numbered campaign yards in the picker; use the
 unlimited practice mode to experiment without scoring. Browser bests are
 stored locally, per browser profile and address (including the port), so use
 the same address for repeat sessions. No account, remote scores, network

@@ -485,7 +485,7 @@ function updateRecoveryUI(){
   $('#relay-title').textContent=relay.title;
   const label=relayLabel(relay),status=$('#relay-status');
   if(status.textContent!==label)status.textContent=label;
-  $('#relay-progress').textContent=relay.completed+' / 3 stages';
+  $('#relay-progress').textContent=relay.completed+' / '+relay.steps.length+' stages';
   $('#relay-panel').dataset.state=relay.state;
   canvas.dataset.relay=JSON.stringify(relay);
  }
@@ -531,7 +531,8 @@ function frame(ms){
  for(const id of ['demo-pier','demo-panel','demo-joint'])$( '#'+id).disabled=!canFire();
  if(busy&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · '+(sluice?'Water, clay and cargo settling':recovery?'Cargo or deck settling':'Structure settling')+' — firing temporarily held.';
  const summary=summarize(world);
- if(custom)$('#structure-status').textContent=custom.hints.map(id=>{const p=world.parts.get(id);return p?p.label+': '+(p.broken?'FRACTURED':p.hp+' HP'):recovery.pods.find(p=>p.id===id).label+': '+recovery.pods.find(p=>p.id===id).status.toUpperCase();}).join(' · ')+(custom.deck?' · '+(recovery.deck.latch?'Deck supported':'Deck released'):custom.cargo.some(p=>p.support==='ground')?' · Ground transfer':' · Gravity drop');
+ if(custom?.id==='double-dispatch')$('#structure-status').textContent='Guide rails: '+(['dispatch-divider','dispatch-west','dispatch-east'].every(id=>world.parts.get(id)?.hp===4&&!world.parts.get(id)?.broken)?'INTACT':'DAMAGED')+' · Separate apron transfer';
+ else if(custom)$('#structure-status').textContent=custom.hints.map(id=>{const p=world.parts.get(id);return p?p.label+': '+(p.broken?'FRACTURED':p.hp+' HP'):recovery.pods.find(p=>p.id===id).label+': '+recovery.pods.find(p=>p.id===id).status.toUpperCase();}).join(' · ')+(custom.deck?' · '+(recovery.deck.latch?'Deck supported':'Deck released'):custom.cargo.some(p=>p.support==='ground')?' · Ground transfer':' · Gravity drop');
  else if(sluice)$('#structure-status').textContent=recovery.deck.latch?'Deck supported by bonded clay':'Deck released · gravity hinge';
  else $('#structure-status').textContent='West span: '+(summary.parts['roof-left'].falling?'FALLING':summary.parts['roof-left'].settled?'LANDED':'SUPPORTED')+
   ' · East span: '+(summary.parts['roof-right'].falling?'FALLING':summary.parts['roof-right'].settled?'LANDED':'SUPPORTED')+
