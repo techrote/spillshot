@@ -3,7 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 class Element {
- constructor(id){this.id=id;this.dataset={};this.style={};this.listeners={};this.hidden=false;this.disabled=false;this.textContent='';this.value='32';}
+ constructor(id){this.id=id;this.dataset={};this.style={};this.listeners={};this._hidden=false;this.hiddenWrites=0;this._text='';this.textWrites=0;this.disabled=false;this.value='32';}
+ set hidden(v){this._hidden=Boolean(v);this.hiddenWrites++;}
+ get hidden(){return this._hidden;}
+ set textContent(v){this._text=String(v);this.textWrites++;}
+ get textContent(){return this._text;}
  addEventListener(name,cb){(this.listeners[name]??=[]).push(cb);}
  dispatch(name,e={}){for(const cb of this.listeners[name]??[])cb(e);}
  getBoundingClientRect(){return{left:0,top:0,width:960,height:660};}
@@ -32,7 +36,10 @@ test('tower game UI launches a real pier shot, records best, offers next stage a
   assert.deepEqual(state().records,{tower:{shots:1,score:150}});
   assert.equal(nodes.get('next-stage').href,'?mode=salvage');assert.equal(nodes.get('next-stage').hidden,false);
   assert.match(nodes.get('campaign-progress').textContent,/Breaking Yard: 150 pts/);
-  nodes.get('reset').dispatch('click');assert.equal(state().towerOutcome,null);assert.equal(state().towerShots,0);
+  const result=nodes.get('tower-result'),status=nodes.get('status'),writes=[result.textWrites,result.hiddenWrites,status.textWrites];
+  for(let n=0;n<120;n++)tick();
+  assert.deepEqual([result.textWrites,result.hiddenWrites,status.textWrites],writes);
+  nodes.get('reset').dispatch('click');assert.equal(result.hidden,true);assert.equal(result.textContent,'');assert.equal(state().towerOutcome,null);assert.equal(state().towerShots,0);
   assert.deepEqual(state().records,{tower:{shots:1,score:150}});assert.equal(nodes.get('next-stage').hidden,true);
   nodes.get('level-picker').value='sluice';nodes.get('level-picker').dispatch('change');assert.equal(location.href,'?mode=sluice');
  }finally{

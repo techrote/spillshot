@@ -15,6 +15,16 @@ import {createGpuYardRenderer} from './webgpu-yard.js';
 import {APPEARANCE_DEFAULT,APPEARANCE_TOGGLES,readAppearance,writeAppearance} from './appearance.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
+// Live regions represent semantic transitions, not render frames. Replacing
+// the same text node every animation frame can cause repeated announcements.
+function liveText(selector,value){
+ const node=$(selector);if(node.textContent!==value)node.textContent=value;
+}
+function liveResult(selector,value=null){
+ const node=$(selector),hidden=value===null;
+ if(node.hidden!==hidden)node.hidden=hidden;
+ liveText(selector,value??'');
+}
 const camera=createCamera(), touches=new Map();let orbit=null,pinch=null,renderer=null;
 let glCanvas=null,initialized=false,solverStopped=false;
 const requestedRender=new URLSearchParams(location.search).get('render');
@@ -235,7 +245,7 @@ function setupPreview(){
  if(!flight&&!(recovery?.result)&&!towerOutcome){
    const hit=preview.impact;
    $('#target').textContent=hit?.label??'No impact';
-   $('#status').textContent=pointer?.armed?'Release to fire · '+(hit?.id??'miss'):pointer?'Pull back to arm':'Pull back from the launcher, opposite the shot; release to fire.';
+   liveText('#status',pointer?.armed?'Release to fire · '+(hit?.id??'miss'):pointer?'Pull back to arm':'Pull back from the launcher, opposite the shot; release to fire.');
  }
 }
 function paint(){
@@ -309,7 +319,7 @@ function reset(){
  if(solverStopped){location.reload();return;}
  pointer=null;camera.thaw();orbit=null;pinch=null;touches.clear();flight=null;impact=null;towerShots=0;towerOutcome=null;recovery=newRecovery();world=recovery?.world??createDestruction();relay=createRelay(activeStage.id);aim={...defaultTarget};power=.58;loft=32*Math.PI/180;$('#loft').value='32';$('#loft-value').textContent='32°';setupPreview();updateRecoveryUI();campaignUI();
  canvas.dataset.structure=JSON.stringify(summarize(world));
- $('#status').textContent='Ready. Pull from the launcher, aim and release.';
+ liveText('#status','Ready. Pull from the launcher, aim and release.');
 }
 function canvasPoint(x,y){
  const r=canvas.getBoundingClientRect();return {x:(x-r.left)*canvas.width/r.width,y:(y-r.top)*canvas.height/r.height};
@@ -333,7 +343,7 @@ function start(e){
   orbit={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,pan:e.altKey||e.button===1,lift:e.shiftKey||e.button===2};canvas.setPointerCapture(e.pointerId);e.preventDefault();return;
  }
  if(e.button!==0&&e.pointerType==='mouse'||!near||!canFire())return;
- if(renderer&&!view().heading(1,1)){$('#status').textContent='Aim from above the board. Orbit to a higher view or reset camera.';return;}
+ if(renderer&&!view().heading(1,1)){liveText('#status','Aim from above the board. Orbit to a higher view or reset camera.');return;}
  camera.freeze();
  pointer={id:e.pointerId,startX:e.clientX,startY:e.clientY,x,y,armed:false};
  setupPreview();
@@ -389,12 +399,12 @@ function launch(){
  flight={path:preview,velocity:aimAt(aim,power,loft).velocity,elapsed:0,startedAt:performance.now()/1000};
  updateRecoveryUI();
  $('#target').textContent='In flight';
- $('#status').textContent='Shot launched; predicted first solid is '+(preview.impact?.label??'none');
+ liveText('#status','Shot launched; predicted first solid is '+(preview.impact?.label??'none'));
 }
 function demo(id){
  if(!canFire())return;
  const solution=sluice?findSluiceShot(recovery,id):recovery?findRecoveryShot(recovery,id):findDemonstration(world,id);
- if(!solution){$('#status').textContent='No clear trajectory to '+id+'; reset to retry.';return;}
+ if(!solution){liveText('#status','No clear trajectory to '+id+'; reset to retry.');return;}
  aim=solution.aim;power=solution.power;loft=solution.loft;
  $('#loft').value=String(Math.round(loft*180/Math.PI));
  $('#loft-value').textContent=$('#loft').value+'°';
@@ -433,11 +443,8 @@ function campaignUI(){
  const result=tower?towerOutcome:recovery?.result;
  if(tower){
   $('#tower-shots').textContent=(3-towerShots)+' / 3 shots left';
-  $('#tower-result').hidden=!towerOutcome;
-  if(towerOutcome){
-   $('#tower-result').textContent=(towerOutcome.kind==='success'?'West landed; east intact! ':'Contract failed. ')+towerOutcome.score+' points. Retry (R).';
-   $('#status').textContent=towerOutcome.kind==='success'?'West span settled at the lower yard. Choose the next yard or retry.':'Contract failed. Retry the yard.';
-  }
+  liveResult('#tower-result',towerOutcome?(towerOutcome.kind==='success'?'West landed; east intact! ':'Contract failed. ')+towerOutcome.score+' points. Retry (R).':null);
+  if(towerOutcome)liveText('#status',towerOutcome.kind==='success'?'West span settled at the lower yard. Choose the next yard or retry.':'Contract failed. Retry the yard.');
  }
  const previous=records;
  if(mode!=='practice')records=recordResult(records,activeStage.id,result,storage);
@@ -486,11 +493,8 @@ function updateRecoveryUI(){
  $('#cargo-count').textContent=s.recovered+' / '+s.total+' recovered';
  $('#shot-count').textContent=s.remaining+(s.remaining===1?' shot left':' shots left');
  $('#cargo-state').textContent=s.pods.map(p=>p.label+': '+(p.status==='available'?(p.support?'not recovered':'moving'):p.status)).join(' · ');
- $('#result').hidden=!s.result;
- if(s.result){
-  $('#result').textContent=(s.result.kind==='success'?'Yard cleared!':'Recovery failed.')+' '+s.result.recovered+'/'+s.result.total+' recovered · '+s.result.score+' points'+(s.result.saved?' · '+s.result.saved+' shot saved':'')+(s.result.lost?' · '+s.result.lost+' lost':'')+'. Retry (R).';
-  $('#status').textContent=s.result.kind==='success'?'All cargo settled in the trench.':'No complete recovery. Retry to start fresh.';
- }
+ liveResult('#result',s.result?(s.result.kind==='success'?'Yard cleared!':'Recovery failed.')+' '+s.result.recovered+'/'+s.result.total+' recovered · '+s.result.score+' points'+(s.result.saved?' · '+s.result.saved+' shot saved':'')+(s.result.lost?' · '+s.result.lost+' lost':'')+'. Retry (R).':null);
+ if(s.result)liveText('#status',s.result.kind==='success'?'All cargo settled in the trench.':'No complete recovery. Retry to start fresh.');
  for(const [i,id] of ['demo-direct','demo-latch','demo-extra'].entries()){
   const target=custom?.hints[i];
   $('#'+id).disabled=!canFire()||(custom?(target?world.parts.has(target)?world.parts.get(target).broken:s.pods.find(p=>p.id===target).status!=='available':true):i===2?true:id==='demo-direct'?s.pods[0].status!=='available':sluice?s.fluid.open:!s.deck.latch);
@@ -520,7 +524,7 @@ function stopWetSolver(error){
  $('#restart-js').hidden=wetBackend===jsBackend;
  $('#reset').textContent='Restart yard (fresh session)';
  $('#fluid-status').textContent='Stopped · '+wetBackend.name;
- $('#status').textContent='Fluid solver stopped safely: '+error.message+' · Restart yard, or explicitly start a fresh JavaScript yard if offered.';
+ liveText('#status','Fluid solver stopped safely: '+error.message+' · Restart yard, or explicitly start a fresh JavaScript yard if offered.');
 }
 function frame(ms){
  if(solverStopped)return;
@@ -529,7 +533,7 @@ function frame(ms){
  if(sluice){try{stepSluice(recovery,dt);}catch(error){
   stopWetSolver(error);return;
  }}else if(recovery)stepRecovery(recovery,dt);else stepDestruction(world,dt);
- if(wasMoving&&!moving()){setupPreview();if(impact)$('#target').textContent=impact.label;$('#status').textContent=(impact?'Impact: '+impact.label+' · ':'')+'Structure settled. Ready for another shot.';}
+ if(wasMoving&&!moving()){setupPreview();if(impact)$('#target').textContent=impact.label;liveText('#status',(impact?'Impact: '+impact.label+' · ':'')+'Structure settled. Ready for another shot.');}
  if(flight){
    flight.elapsed=Math.min(flight.path.flightTime,Math.max(0,now-flight.startedAt));
    if(flight.elapsed>=flight.path.flightTime){
@@ -539,17 +543,17 @@ function frame(ms){
       const outcome=recovery?resolveRecoveryShot(recovery,hit,incoming):applyImpact(world,hit);
       impact={...hit,at:now};$('#target').textContent=hit.label;
       const released=world.events.filter(e=>e.type==='release').map(e=>e.id);
-      $('#status').textContent='Impact: '+hit.label+' · '+outcome.kind+
-       (released.length?' · released '+released.join(', '):'')+'. Reset (R) or fire another shot.';
+      liveText('#status','Impact: '+hit.label+' · '+outcome.kind+
+       (released.length?' · released '+released.join(', '):'')+'. Reset (R) or fire another shot.');
       preview=trace(aimAt(aim,power,loft).velocity,{obstacles:colliders(),ground:practice});
      }
-     else{if(recovery)resolveRecoveryShot(recovery,null,flight.velocity);$('#target').textContent='Miss';$('#status').textContent='No impact.'+(recovery?' Use remaining shots.':' Reset to retry.');}
+     else{if(recovery)resolveRecoveryShot(recovery,null,flight.velocity);$('#target').textContent='Miss';liveText('#status','No impact.'+(recovery?' Use remaining shots.':' Reset to retry.'));}
      flight=null;
    }
  }
  const busy=moving();
  for(const id of ['demo-pier','demo-panel','demo-joint'])$( '#'+id).disabled=!canFire();
- if(busy&&!flight)$('#status').textContent='Impact: '+(impact?.label??'Structure')+' · '+(sluice?'Water, clay and cargo settling':recovery?'Cargo or deck settling':'Structure settling')+' — firing temporarily held.';
+ if(busy&&!flight)liveText('#status','Impact: '+(impact?.label??'Structure')+' · '+(sluice?'Water, clay and cargo settling':recovery?'Cargo or deck settling':'Structure settling')+' — firing temporarily held.');
  const summary=summarize(world);
  if(custom?.id==='double-dispatch')$('#structure-status').textContent='Guide rails: '+(['dispatch-divider','dispatch-west','dispatch-east'].every(id=>world.parts.get(id)?.hp===4&&!world.parts.get(id)?.broken)?'INTACT':'DAMAGED')+' · Separate apron transfer';
  else if(custom)$('#structure-status').textContent=custom.hints.map(id=>{const p=world.parts.get(id);return p?p.label+': '+(p.broken?'FRACTURED':p.hp+' HP'):recovery.pods.find(p=>p.id===id).label+': '+recovery.pods.find(p=>p.id===id).status.toUpperCase();}).join(' · ')+(custom.deck?' · '+(recovery.deck.latch?'Deck supported':'Deck released'):custom.cargo.some(p=>p.support==='ground')?' · Ground transfer':' · Gravity drop');

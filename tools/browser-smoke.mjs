@@ -350,6 +350,14 @@ try{
  await eventually(async()=>{const g=await cargoState();return g.result?.kind==='success'?g:null},'same yard dry alternative',12000);
  const dryWin=await cargoState();assert.equal(dryWin.result.score,150);assert.equal(dryWin.fluid.escaped,0);
  assert.equal(dryWin.fluid.contacts,2);assert.equal(dryWin.fluid.gateCells,15);
+ // Watch the actual accessibility live-region DOM after the settled result.
+ // No repeated text-node replacement or hidden-attribute writes at 60Hz.
+ const stableMutations=await evaluate(`(async()=>{let changes=0;
+  const observer=new MutationObserver(records=>{changes+=records.length;});
+  for(const id of ['result','status'])observer.observe(document.getElementById(id),{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+  await new Promise(r=>setTimeout(r,600));observer.disconnect();return changes;})()`);
+ assert.equal(stableMutations,0,'stable settled result does not rewrite ARIA live regions');
+ assert.deepEqual(await cargoState(),dryWin);
  await writeFile('artifacts/sluice-direct-success.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
  console.log('PASS sluice ordinary pointer gate, actual water/footing chain, scored recovery, retry and dry direct alternative');
  // Campaign selection, scored one-shot structural stage and persistent local records.
