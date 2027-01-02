@@ -8,6 +8,22 @@
     "build:blood": "node tools/build-blood.mjs",
     "test:wasm": "node tools/compare-blood.mjs",
     "test:browser": "node tools/browser-smoke.mjs",
-    "test:destruction": "node --test test/destruction.test.js"
+    "test:render": "node tools/render-smoke.mjs",
+    "test:water-boundary": "node tools/water-boundary-smoke.mjs",
+    "test:shoreline": "node tools/shoreline-smoke.mjs",
+    "test:aim-cue": "node tools/aim-cue-smoke.mjs",
+    "test:cargo-badges": "node tools/cargo-badges-smoke.mjs",
+    "test:condition": "node tools/condition-smoke.mjs",
+    "test:looks": "node tools/look-smoke.mjs",
+    "test:camera": "node tools/camera-navigation-smoke.mjs",
+    "test:destruction": "node --test test/destruction.test.js",
+    "build:wet-blood": "node tools/build-wet-blood.mjs",
+    "build:wet-rust": "node tools/build-wet-rust.mjs",
+    "test:wet-wasm": "node tools/compare-wet.mjs",
+    "test:motion-accents": "node tools/motion-accents-smoke.mjs",
+    "test:material-prints": "node tools/material-prints-smoke.mjs",
+    "test:impact-burst": "node tools/impact-burst-smoke.mjs",
+    "test:depth-wash": "node tools/depth-wash-smoke.mjs",
+    "test:relay": "node tools/relay-smoke.mjs"
   }
 }
