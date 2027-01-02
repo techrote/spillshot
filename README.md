@@ -130,7 +130,7 @@ browser can initialize it, then **WebGL2**, then the labeled fixed **Canvas 2D**
 fallback. The viewport identifies the backend really in use. Append
 `?render=webgl` or `?render=canvas` (use `&render=...` when choosing a mode)
 to choose a fallback explicitly. Drag background to orbit, wheel to zoom at the pointer, Alt/middle drag to pan, Shift/right drag to lift the pivot, or use Home camera. A two-finger gesture pans with its midpoint and zooms around it. Navigation is bounded; Home restores the whole board. While aiming,
-the view is held; a second finger cancels the armed shot safely. In 3D the
+the view is held; a second finger cancels the armed shot safely. The **Locate object (3D)** panel centers the camera on the launcher or an actual current contract object, independently of aiming. It leaves zoom and orientation unchanged, retains recovered cargo at its new location, and marks removed/lost objects unavailable. It is hidden in fixed Canvas mode. In 3D the
 appearance panel selects Workshop daylight, Amber foundry, Wet cyan exhibit
 or Classic flat. The first three shade actual world-space face normals, with
 projected near-contact shadows on receiving terrain slabs. Semantic cargo and

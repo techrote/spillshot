@@ -6,6 +6,7 @@ import {chooseWetBackend,jsBackend} from './wet-backend.js';
 import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult,campaignSummary} from './campaign.js';
 import {createCamera,cameraView,pickBox} from './camera3d.js';
 import {updateOrbitGuide} from './orbit-guide.js';
+import {inspectionTargets,focusInspection,updateInspection} from './inspection.js';
 import {createRelay,observeRelay,relayLabel} from './relay.js';
 import {sceneSnapshot} from './scene3d.js';
 import {createYardRenderer} from './webgl-yard.js';
@@ -41,6 +42,7 @@ function present(){
  canvas.dataset.renderer=renderer?.kind??'canvas2d';delete canvas.dataset.fx;
  $('#home-camera').disabled=!renderer||solverStopped;
  const guide=$('#orbit-guide');if(guide)guide.hidden=!renderer;
+ $('#inspection-panel').hidden=!renderer;
  $('#render-options').hidden=!renderer;
 }
 function tryGL(){
@@ -86,6 +88,16 @@ const contractSummary=()=>sluice?sluiceSummary(recovery):recoverySummary(recover
 let recovery=newRecovery(),world=recovery?.world??createDestruction(),relay=createRelay(activeStage.id);
 const colliders=()=>recovery?recoveryColliders(recovery):getColliders(world);
 const moving=()=>recovery?recoveryMoving(recovery):structureMoving(world);
+const inspectionRows=(boxes=colliders())=>inspectionTargets({world,recovery,colliders:boxes,custom,practice,sluice});
+function refreshInspection(boxes){
+ if(!renderer)return;
+ updateInspection($('#inspection-panel'),$('#inspection-select'),$('#inspection-focus'),$('#inspection-status'),inspectionRows(boxes),true);
+ if(camera.frozen||solverStopped)$('#inspection-focus').disabled=true;
+}
+$('#inspection-select').addEventListener('change',()=>refreshInspection());
+$('#inspection-focus').addEventListener('click',()=>{
+ if(renderer&&!solverStopped)focusInspection(camera,inspectionRows(),$('#inspection-select').value);
+});
 const canFire=()=>!solverStopped&&!flight&&(!tower||(!towerOutcome&&towerShots<3))&&(recovery?canLaunch(recovery):!structureMoving(world));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DRAG_THRESHOLD=8; // CSS pixels, independent of device pixel ratio.
@@ -233,6 +245,7 @@ function paint(){
   try{canvas.dataset.fx=JSON.stringify(renderer.draw(scene,view(),now,options));}catch(error){console.warn('3D draw failed:',error);fallback(renderer.kind==='webgpu');return;}
   canvas.dataset.camera=JSON.stringify(camera.display);
   updateOrbitGuide($('#orbit-guide'),view(),camera.frozen);
+  refreshInspection(scene.colliders);
   canvas.dataset.launcher=JSON.stringify(screen(LAUNCHER));
   canvas.dataset.shots=String(tower?towerShots:recovery?contractSummary().remaining:world.shots);
   label({x:0,y:1.85,z:7},'LAUNCHER','#ffcf89');
@@ -496,7 +509,7 @@ function stopWetSolver(error){
  // continue a failed native tick or reset an inert in-document simulation.
  solverStopped=true;pointer=null;orbit=null;pinch=null;touches.clear();camera.thaw();
  canvas.dataset.solver='Stopped · '+wetBackend.name;
- for(const id of ['demo-direct','demo-latch','demo-extra','demo-pier','demo-panel','demo-joint','loft','home-camera'])$('#'+id).disabled=true;
+ for(const id of ['demo-direct','demo-latch','demo-extra','demo-pier','demo-panel','demo-joint','loft','home-camera','inspection-focus'])$('#'+id).disabled=true;
  $('#restart-js').hidden=wetBackend===jsBackend;
  $('#reset').textContent='Restart yard (fresh session)';
  $('#fluid-status').textContent='Stopped · '+wetBackend.name;

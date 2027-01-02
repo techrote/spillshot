@@ -92,6 +92,16 @@ try{
  let v=await viewState();
  assert.equal(v.kind,'webgl2','actual software 3D renderer');
  const before=v.structure;
+ // Read-only inspection uses the current object and preserves camera angles,
+ // radius and every gameplay field. Exercise it before ordinary navigation.
+ const initialPose=v.pose;
+ const rear=await evaluate(`(async()=>{const m=await import('/src/destruction.js'),b=m.getColliders(m.createDestruction()).find(b=>b.id==='rear');return Object.fromEntries(['x','y','z'].map(k=>[k,(b.min[k]+b.max[k])/2]));})()`);
+ await evaluate('document.querySelector("#inspection-panel").open=true;const s=document.querySelector("#inspection-select");s.value="rear";s.dispatchEvent(new Event("change"));document.querySelector("#inspection-focus").click();');
+ const located=await eventually(async()=>{const a=await viewState();return ['x','y','z'].every(k=>Math.abs(a.pose.pivot[k]-rear[k])<.005)?a:null},'Locate rear pier',6000);
+ assert.deepEqual(located.structure,before);close(located.pose.theta,initialPose.theta,.005);close(located.pose.phi,initialPose.phi,.005);close(located.pose.radius,initialPose.radius,.005);
+ await evaluate('document.querySelector("#home-camera").click()');
+ v=await eventually(async()=>{const a=await viewState();return ['x','y','z'].every(k=>Math.abs(a.pose.pivot[k]-initialPose.pivot[k])<.005)?a:null},'Home after Locate',6000);
+ console.log('PASS actual Locate target only changes camera pivot');
  const ax=v.left+v.width*.62,ay=v.top+v.height*.48,p=await pointAt(ax,ay);
  await call('Input.dispatchMouseEvent',{type:'mouseWheel',x:ax,y:ay,deltaX:0,deltaY:-210});
  await sleep(1400);
@@ -156,6 +166,7 @@ try{
  await ready('canvas');
  assert.equal(await evaluate('document.querySelector("#yard").dataset.renderer'),'canvas2d');
  assert.equal(await evaluate('document.querySelector("#home-camera").disabled'),true);
+ assert.equal(await evaluate('document.querySelector("#inspection-panel").hidden'),true);
  assert.deepEqual(await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)'),before);
  assert.deepEqual(exceptions,[]);
  console.log('PASS Home, fixed Canvas fallback, zero page exceptions');
