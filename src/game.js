@@ -13,7 +13,7 @@ import {createGpuYardRenderer} from './webgpu-yard.js';
 const canvas=document.querySelector('#yard'),ctx=canvas.getContext('2d');
 const $=s=>document.querySelector(s);
 const camera=createCamera(), touches=new Map();let orbit=null,pinch=null,renderer=null;
-let glCanvas=null,initialized=false;
+let glCanvas=null,initialized=false,solverStopped=false;
 const requestedRender=new URLSearchParams(location.search).get('render');
 const options={optics:true,outlines:true,impacts:true,translucent:true,depthTint:true,shoreline:true,aimCue:true,condition:true,cargoBadges:true,cargoEcho:true,motionAccents:true,impactBursts:true,materialPrints:true,depthWash:true,shadows:true,look:"workshop"};
 function freshRenderCanvas(){
@@ -29,7 +29,7 @@ function present(){
   canvas.setAttribute?.('aria-label','Fixed isometric industrial yard. Pull away from launcher to aim.');
  }
  canvas.dataset.renderer=renderer?.kind??'canvas2d';delete canvas.dataset.fx;
- $('#home-camera').disabled=!renderer;
+ $('#home-camera').disabled=!renderer||solverStopped;
  const guide=$('#orbit-guide');if(guide)guide.hidden=!renderer;
  $('#render-options').hidden=!renderer;
 }
@@ -56,7 +56,7 @@ if(requestedRender!=='canvas'&&document.createElement){
  if(!renderer)tryGL(); // Never reuse a canvas whose other context was already claimed.
 }
 present();
-$('#home-camera').onclick=()=>camera.home();
+$('#home-camera').onclick=()=>{if(!solverStopped)camera.home();};
 for(const key of Object.keys(options).filter(key=>key!=='look'))$('#fx-'+key).addEventListener('change',e=>{options[key]=e.target.checked;});
 $('#fx-look').addEventListener('change',e=>{options.look=e.target.value;});
 let pointer=null,power=.58,loft=32*Math.PI/180,preview=null,flight=null,impact=null,last=0,now=0;
@@ -73,7 +73,7 @@ const contractSummary=()=>sluice?sluiceSummary(recovery):recoverySummary(recover
 let recovery=newRecovery(),world=recovery?.world??createDestruction(),relay=createRelay(activeStage.id);
 const colliders=()=>recovery?recoveryColliders(recovery):getColliders(world);
 const moving=()=>recovery?recoveryMoving(recovery):structureMoving(world);
-const canFire=()=>!flight&&(!tower||(!towerOutcome&&towerShots<3))&&(recovery?canLaunch(recovery):!structureMoving(world));
+const canFire=()=>!solverStopped&&!flight&&(!tower||(!towerOutcome&&towerShots<3))&&(recovery?canLaunch(recovery):!structureMoving(world));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DRAG_THRESHOLD=8; // CSS pixels, independent of device pixel ratio.
 const defaultTarget={x:-3,z:1.5};
@@ -274,6 +274,9 @@ function paint(){
  }
 }
 function reset(){
+ // Runtime failure is terminal for this state. Retry deliberately starts
+ // a fresh document, which runs the ordinary backend qualification again.
+ if(solverStopped){location.reload();return;}
  pointer=null;camera.thaw();orbit=null;pinch=null;touches.clear();flight=null;impact=null;towerShots=0;towerOutcome=null;recovery=newRecovery();world=recovery?.world??createDestruction();relay=createRelay(activeStage.id);aim={...defaultTarget};power=.58;loft=32*Math.PI/180;$('#loft').value='32';$('#loft-value').textContent='32°';setupPreview();updateRecoveryUI();campaignUI();
  canvas.dataset.structure=JSON.stringify(summarize(world));
  $('#status').textContent='Ready. Pull from the launcher, aim and release.';
@@ -287,6 +290,7 @@ function pinchMetrics(){
  return {...mid,distance:Math.hypot(a.x-b.x,a.y-b.y)};
 }
 function start(e){
+ if(solverStopped)return;
  if(e.pointerType==='touch'){
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);
   if(touches.size>1){cancel(null);orbit=null;pinch=pinchMetrics();e.preventDefault();return;}
@@ -438,7 +442,11 @@ canvas.addEventListener('auxclick',e=>{if(renderer&&e.button===1)e.preventDefaul
 window.addEventListener('blur',()=>{cancel(null);orbit=null;pinch=null;touches.clear();});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){cancel(null);return;}if(e.key.toLowerCase()==='r'){reset();}});
 $('#reset').addEventListener('click',reset);
-$('#loft').addEventListener('input',e=>{loft=Number(e.target.value)*Math.PI/180;$('#loft-value').textContent=e.target.value+'°';if(!flight)setupPreview();});
+$('#restart-js').addEventListener('click',()=>{
+ if(!solverStopped||wetBackend===jsBackend)return;
+ const url=new URL(location.href);url.searchParams.set('sim','js');location.href=url.href;
+});
+$('#loft').addEventListener('input',e=>{if(solverStopped)return;loft=Number(e.target.value)*Math.PI/180;$('#loft-value').textContent=e.target.value+'°';if(!flight)setupPreview();});
 function updateRecoveryUI(){
  if(!recovery)return;
  const s=contractSummary();
@@ -470,11 +478,23 @@ function updateRecoveryUI(){
  }
  canvas.dataset.recovery=JSON.stringify(s);
 }
+function stopWetSolver(error){
+ // Freeze the last displayed frame and its recovery receipt. Never silently
+ // continue a failed native tick or reset an inert in-document simulation.
+ solverStopped=true;pointer=null;orbit=null;pinch=null;touches.clear();camera.thaw();
+ canvas.dataset.solver='Stopped · '+wetBackend.name;
+ for(const id of ['demo-direct','demo-latch','demo-extra','demo-pier','demo-panel','demo-joint','loft','home-camera'])$('#'+id).disabled=true;
+ $('#restart-js').hidden=wetBackend===jsBackend;
+ $('#reset').textContent='Restart yard (fresh session)';
+ $('#fluid-status').textContent='Stopped · '+wetBackend.name;
+ $('#status').textContent='Fluid solver stopped safely: '+error.message+' · Restart yard, or explicitly start a fresh JavaScript yard if offered.';
+}
 function frame(ms){
+ if(solverStopped)return;
  const dt=Math.min(.05,Math.max(0,(ms-last)/1000));last=ms;now=ms/1000;camera.step(dt);
  const wasMoving=moving();
  if(sluice){try{stepSluice(recovery,dt);}catch(error){
-  canvas.dataset.solver='Stopped · '+wetBackend.name;$('#status').textContent='Fluid solver stopped safely: '+error.message+' · reload to retry.';return;
+  stopWetSolver(error);return;
  }}else if(recovery)stepRecovery(recovery,dt);else stepDestruction(world,dt);
  if(wasMoving&&!moving()){setupPreview();if(impact)$('#target').textContent=impact.label;$('#status').textContent=(impact?'Impact: '+impact.label+' · ':'')+'Structure settled. Ready for another shot.';}
  if(flight){
