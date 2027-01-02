@@ -6,6 +6,7 @@ import {chooseWetBackend,jsBackend} from './wet-backend.js';
 import {STAGES,stageFor,stageURL,nextStage,readProgress,recordResult,towerResult,campaignSummary} from './campaign.js';
 import {createCamera,cameraView,pickBox} from './camera3d.js';
 import {updateOrbitGuide} from './orbit-guide.js';
+import {cameraKey,CAMERA_KEY_HELP} from './camera-keys.js';
 import {inspectionTargets,focusInspection,updateInspection} from './inspection.js';
 import {createRelay,observeRelay,relayLabel} from './relay.js';
 import {sceneSnapshot} from './scene3d.js';
@@ -42,6 +43,9 @@ function present(){
  canvas.dataset.renderer=renderer?.kind??'canvas2d';delete canvas.dataset.fx;
  $('#home-camera').disabled=!renderer||solverStopped;
  const guide=$('#orbit-guide');if(guide)guide.hidden=!renderer;
+ const keyboardHelp=$('#camera-key-help');keyboardHelp.hidden=!renderer;keyboardHelp.textContent=renderer?CAMERA_KEY_HELP:'';
+ if(renderer)canvas.setAttribute('aria-describedby','camera-key-help');
+ else canvas.removeAttribute?.('aria-describedby');
  $('#inspection-panel').hidden=!renderer;
  $('#render-options').hidden=!renderer;
 }
@@ -452,6 +456,9 @@ function campaignUI(){
 $('#demo-pier').addEventListener('click',()=>demo('front'));
 $('#demo-panel').addEventListener('click',()=>demo('panel-1-1'));
 $('#demo-joint').addEventListener('click',()=>demo('west-joint'));
+canvas.addEventListener('keydown',e=>{
+ if(renderer&&!solverStopped&&!pointer&&!orbit&&pinch===null&&cameraKey(camera,e,canvas.width,canvas.height))e.preventDefault();
+});
 canvas.addEventListener('pointerdown',start);
 canvas.addEventListener('pointermove',drag);
 canvas.addEventListener('pointerup',release);

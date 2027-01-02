@@ -102,6 +102,24 @@ try{
  await evaluate('document.querySelector("#home-camera").click()');
  v=await eventually(async()=>{const a=await viewState();return ['x','y','z'].every(k=>Math.abs(a.pose.pivot[k]-initialPose.pivot[k])<.005)?a:null},'Home after Locate',6000);
  console.log('PASS actual Locate target only changes camera pivot');
+ // Canvas-focused ordinary keyboard navigation, no shot action or physics.
+ await evaluate('document.querySelector("#yard").focus()');
+ const startKeys=v.pose;
+ const press=async(key,code,modifiers=0)=>{
+  await call('Input.dispatchKeyEvent',{type:'keyDown',key,code,modifiers});
+  await call('Input.dispatchKeyEvent',{type:'keyUp',key,code,modifiers});
+ };
+ await press('ArrowRight','ArrowRight');
+ await press('ArrowUp','ArrowUp',8); // Shift+ArrowUp pans rather than orbits.
+ await press('+','Equal',8);
+ const keyboard=await eventually(async()=>{const a=await viewState();return Math.abs(a.pose.theta-startKeys.theta)>.10&&Math.abs(a.pose.pivot.y-startKeys.pivot.y)>.03&&a.pose.radius<startKeys.radius-.08?a:null},'keyboard orbit/pan/zoom',6000);
+ close(keyboard.pose.phi,startKeys.phi,.005);
+ assert.deepEqual(keyboard.structure,before);
+ assert.equal(await evaluate('document.querySelector("#camera-key-help").hidden'),false);
+ await press('Home','Home');
+ v=await eventually(async()=>{const a=await viewState();return ['x','y','z'].every(k=>Math.abs(a.pose.pivot[k]-startKeys.pivot[k])<.005)&&Math.abs(a.pose.theta-startKeys.theta)<.005&&Math.abs(a.pose.radius-startKeys.radius)<.005?a:null},'keyboard Home',6000);
+ assert.deepEqual(v.structure,before);
+ console.log('PASS ordinary canvas-focused keyboard camera navigation leaves structure unchanged');
  const ax=v.left+v.width*.62,ay=v.top+v.height*.48,p=await pointAt(ax,ay);
  await call('Input.dispatchMouseEvent',{type:'mouseWheel',x:ax,y:ay,deltaX:0,deltaY:-210});
  await sleep(1400);
@@ -167,6 +185,7 @@ try{
  assert.equal(await evaluate('document.querySelector("#yard").dataset.renderer'),'canvas2d');
  assert.equal(await evaluate('document.querySelector("#home-camera").disabled'),true);
  assert.equal(await evaluate('document.querySelector("#inspection-panel").hidden'),true);
+ assert.equal(await evaluate('document.querySelector("#camera-key-help").hidden'),true);
  assert.deepEqual(await evaluate('JSON.parse(document.querySelector("#yard").dataset.structure)'),before);
  assert.deepEqual(exceptions,[]);
  console.log('PASS Home, fixed Canvas fallback, zero page exceptions');

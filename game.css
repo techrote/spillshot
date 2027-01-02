@@ -24,3 +24,4 @@
 .render-options #fx-reset{display:block;width:100%;margin:.8em 0 .4em;padding:.55em .7em;background:#34545b;color:#e4ece7;font-size:.8rem;font-weight:700;border:1px solid #547079}
 .render-options #fx-storage-status{display:block;font-size:.74rem;min-height:1.2em}
 .inspection-panel summary{cursor:pointer;color:#f4c184}.inspection-panel label{font-size:.8rem;margin-top:.5em}.inspection-panel select{width:100%;margin:.3em 0 .45em;padding:.45em;background:#10191e;color:#e9e7df;border:1px solid #547079}.inspection-panel button{display:block;width:100%;padding:.55em;background:#34545b;color:#e4ece7;font-size:.8rem;border:1px solid #547079}.inspection-panel small{display:block;font-size:.75rem;margin-top:.4em}.inspection-panel #inspection-status{font-weight:700;color:#f4c184}
+.camera-key-help{margin:0;padding:7px 12px;background:#192d34;color:#cee0dc;font-size:.75rem;line-height:1.35;border-top:1px solid #547079}
